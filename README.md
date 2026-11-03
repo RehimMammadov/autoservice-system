@@ -59,6 +59,7 @@
 - [REST API](#-rest-api)
 - [Demo Scenario](#-demo-scenario)
 - [Getting Started](#-getting-started)
+- [Development Tree](#-development-tree)
 
 ---
 
@@ -423,6 +424,25 @@ All endpoints go through the gateway with the prefix `/api`.
 | Docker Desktop | latest |
 | Node.js + Angular CLI | LTS |
 | Minikube + kubectl + Helm | latest |
+
+
+### Run infrastructure
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+| Service | URL | Credentials |
+|---|---|---|
+| Kafka UI | http://localhost:8090 | – |
+| RabbitMQ Management | http://localhost:15672 | from `.env` |
+| PostgreSQL | `localhost:5432` | from `.env` |
+| Kafka (from host) | `localhost:9092` | – |
+
+### Commit convention
+
+[Conventional Commits](https://www.conventionalcommits.org/): `feat(scope):` · `chore:` · `test:` · `build:` · `ci:` · `deploy(k8s):` · `docs:`
 
 
 <div align="center">
