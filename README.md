@@ -1,0 +1,432 @@
+<div align="center">
+
+# 🚗 AutoService Management System
+
+**A distributed microservice platform for managing a car service center: from car arrival to release.**
+
+*Distributed Systems course project*
+
+</div>
+
+## 🧰 Tech stack
+
+<table>
+  <tr>
+    <td align="center" width="170"><b>⚙️ Backend</b></td>
+    <td>
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=java,spring,hibernate,maven,postgres,kafka,rabbitmq,swagger,jwt&theme=dark" alt="Java, Spring Boot, Hibernate, Maven, PostgreSQL, Kafka, RabbitMQ, Swagger, JWT" /><br />
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>🎨 Frontend</b></td>
+    <td>
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=angular,typescript,rxjs,materialui,html,sass,chartjs,nodejs,npm&theme=dark" alt="Angular, TypeScript, RxJS, Angular Material, HTML, Sass, Chart.js, Node.js, npm" /><br />
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>🧪 Testing</b></td>
+    <td>
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=junit,postman&theme=dark" alt="JUnit, Postman" /><br />
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>🚀 DevOps</b></td>
+    <td>
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=docker,kubernetes,helm,argocd,githubactions,nginx,linux&theme=dark" alt="Docker, Kubernetes, Helm, Argo CD, GitHub Actions, NGINX, Linux" /><br />
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>🧩 Tools</b></td>
+    <td>
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=git,github,idea,vscode,postman,markdown&theme=dark" alt="Git, GitHub, IntelliJ IDEA, VS Code, Postman, Markdown" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📑 Table of Contents
+
+- [About the Project](#-about-the-project)
+- [Car Visit Lifecycle](#-car-visit-lifecycle)
+- [Business Features](#-business-features)
+- [Architecture](#-architecture)
+- [Messaging: Kafka vs RabbitMQ](#-messaging-kafka-vs-rabbitmq)
+- [Distributed Patterns](#-distributed-patterns)
+- [Tech Stack](#-tech-stack)
+- [Tech Stack Details](#-tech-stack-details)
+- [Repository Structure](#-repository-structure)
+- [REST API](#-rest-api)
+- [Demo Scenario](#-demo-scenario)
+- [Getting Started](#-getting-started)
+
+---
+
+## 📖 About the Project
+
+AutoService tracks the **full lifecycle of a car** in a repair shop:
+
+> **arrival → inspection → faults found → estimate + client approval → parts reservation → repair → invoice + payment → release**
+
+At any moment the administrator sees **how many cars are in service**, **which bays are occupied**, and **the status of every car**, updated **live in real time** over WebSocket.
+
+---
+
+## 🔄 Car Visit Lifecycle
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> WAITING_BAY : car arrived
+    WAITING_BAY --> WAITING_INSPECTION : bay assigned
+    WAITING_INSPECTION --> INSPECTED : faults recorded
+    INSPECTED --> WAITING_APPROVAL : estimate sent
+    WAITING_APPROVAL --> REJECTED_BY_CLIENT : client rejects all
+    WAITING_APPROVAL --> WAITING_PARTS : parts missing
+    WAITING_APPROVAL --> IN_REPAIR : parts reserved
+    WAITING_PARTS --> IN_REPAIR : parts arrived
+    IN_REPAIR --> READY : repair completed
+    READY --> RELEASED : invoice paid
+    REJECTED_BY_CLIENT --> RELEASED
+    RELEASED --> [*]
+```
+
+| Status | Meaning |
+|---|---|
+| `WAITING_BAY` | All bays of the required type are busy, so the car is in the waiting queue |
+| `WAITING_INSPECTION` | The car is in a bay and waits for a mechanic |
+| `INSPECTED` | Faults recorded with priorities, parts and labor hours |
+| `WAITING_APPROVAL` | Estimate sent; the client approves or rejects each fault |
+| `WAITING_PARTS` | Some approved parts are out of stock and a supplier request was created |
+| `IN_REPAIR` | Mechanic is working on the car |
+| `READY` | Repair finished, invoice issued |
+| `RELEASED` | Paid and handed back to the client, bay freed |
+| `REJECTED_BY_CLIENT` | Client rejected the repair, reserved parts released |
+
+---
+
+## ✨ Business Features
+
+### 🅿️ Reception & Bays
+| # | Feature |
+|---|---|
+| 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage), complaint |
+| 2 | **Online booking** in advance (date/time slot) in addition to walk-in arrivals |
+| 3 | **Dynamic service bays**: add/remove bays, mark a bay `OUT_OF_ORDER`<br/>Types: `LIFT` · `DIAGNOSTICS` · `PAINT` · `WASH`<br/>Statuses: `FREE` · `OCCUPIED` · `IN_REPAIR` · `READY` · `OUT_OF_ORDER` |
+| 4 | **Auto bay assignment**: free bay of the required type, otherwise a waiting queue; the next car takes a freed bay automatically |
+| 5 | **Live bay map + counters** pushed to the browser via WebSocket |
+| 6 | **Visit history** by plate number (past repairs, mileage) |
+
+### 🔧 Diagnostics & Repair
+| # | Feature |
+|---|---|
+| 7 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours |
+| 8 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload |
+| 9 | **Preliminary cost estimate** after inspection |
+| 10 | **Client approval per fault**: approve "brake pads", reject "discs" |
+| 11 | **Estimated completion time** |
+
+### 📦 Spare Parts Warehouse
+| # | Feature |
+|---|---|
+| 12 | **Stock management**: quantity, price, part number, reservation, release of unused parts on rejection |
+| 13 | **Minimum stock level**: when stock < min, a supplier request is created automatically |
+| 14 | **Multiple suppliers** with different delivery time and price; **part analogs** |
+
+### 💳 Billing & Reports
+| # | Feature |
+|---|---|
+| 15 | **Invoice** = labor + parts; **loyalty discount** (10% after 5 visits); **prepayment** for expensive parts; payment status |
+| 16 | **Warranty**: the same fault returning within 30 days is repaired for free |
+| 17 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
+
+---
+
+## 🏗 Architecture
+
+```mermaid
+flowchart TB
+    UI["🖥 admin-ui<br/>Angular · :4200"]
+    GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT · :8080"]
+
+    subgraph Services
+        REC["🅿️ reception-service · :8081"]
+        DIA["🔧 diagnostics-service · :8082"]
+        PAR["📦 parts-service · :8083"]
+        BIL["💳 billing-service · :8084"]
+    end
+
+    subgraph Brokers
+        K[("Apache Kafka<br/>car-events · repair-events · parts-events")]
+        R[("RabbitMQ<br/>autoservice.direct")]
+    end
+
+    subgraph Databases
+        D1[(reception_db)]
+        D2[(diagnostics_db)]
+        D3[(parts_db)]
+        D4[(billing_db)]
+    end
+
+    UI -- REST --> GW
+    UI -. "WebSocket / STOMP" .-> REC
+    GW --> REC & DIA & PAR & BIL
+
+    REC <--> K
+    DIA <--> K
+    PAR --> K
+    BIL --> K
+
+    DIA --> R
+    R --> PAR
+    R --> BIL
+
+    REC --- D1
+    DIA --- D2
+    PAR --- D3
+    BIL --- D4
+```
+
+| Service | Port | Broker | Responsibility | Database |
+|---|:---:|:---:|---|---|
+| **reception-service** | 8081 | Kafka | Clients, cars, visits, bookings, bays, waiting queue, WebSocket live dashboard | `reception_db` |
+| **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check | `diagnostics_db` |
+| **parts-service** | 8083 | RabbitMQ | Stock, reservations, suppliers, auto-reorder, analogs | `parts_db` |
+| **billing-service** | 8084 | RabbitMQ | Estimates, invoices, discounts, payments, reports | `billing_db` |
+| **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
+| **admin-ui** | 4200 | – | Admin panel | – |
+
+---
+
+## 📨 Messaging: Kafka vs RabbitMQ
+
+| | Apache Kafka | RabbitMQ |
+|---|---|---|
+| **Used for** | **Events**: facts that already happened | **Commands**: tasks that must be done |
+| **Consumers** | Many services read the same event | Exactly one worker processes each message |
+| **Storage** | Persistent event log, can be **replayed** | Message is removed after **acknowledgment** |
+| **Failures** | Consumer re-reads from its offset | Retries with backoff and a **dead-letter queue** |
+| **In this project** | Car and repair lifecycle | Reserve parts, calculate invoice, supplier orders |
+
+### Kafka topics
+
+| Topic | Events | Producer | Consumers |
+|---|---|---|---|
+| `car-events` | `CarArrived` · `CarAssignedToBay` · `CarReleased` | reception | diagnostics, billing |
+| `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsArrived` | parts | diagnostics, reception |
+
+### RabbitMQ queues (exchange `autoservice.direct`)
+
+| Queue | From → To | Purpose |
+|---|---|---|
+| `parts.reserve.queue` | diagnostics → parts | Reserve parts after client approval |
+| `parts.release.queue` | diagnostics → parts | Release reserved parts on rejection |
+| `billing.estimate.queue` | diagnostics → billing | Preliminary estimate |
+| `billing.invoice.queue` | diagnostics → billing | Final invoice after `RepairCompleted` |
+| `supplier.order.queue` | parts → internal worker | Auto-reorder from supplier |
+
+> Every queue has a dead-letter queue `*.dlq` and **3 retry attempts with exponential backoff**.
+
+---
+
+## 🧩 Distributed Patterns
+
+| Pattern | Where | How |
+|---|---|---|
+| 🗄 **Database per service** | All services | 4 separate PostgreSQL databases, no shared tables |
+| 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Approval → reservation → `WAITING_PARTS` if missing; rejection → release parts (compensation) |
+| ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId` |
+| ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff, then `*.dlq` |
+| 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
+| 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
+
+### Saga: approval and parts reservation
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant D as diagnostics
+    participant R as RabbitMQ
+    participant P as parts
+    participant K as Kafka
+
+    Client->>D: approve pads, reject discs
+    D->>K: EstimateApproved
+    D->>R: parts.reserve.queue (pads)
+    D->>R: parts.release.queue (discs)
+    R->>P: reserve pads
+    alt in stock
+        P->>K: PartsReserved
+        K->>D: status IN_REPAIR
+    else out of stock
+        P->>K: PartsUnavailable
+        K->>D: status WAITING_PARTS
+        P->>R: supplier.order.queue
+    end
+    R->>P: release discs (compensation)
+```
+
+---
+
+## 🛠 Tech Stack
+
+### ⚙️ Backend
+
+| Technology | Purpose | Used in |
+|---|---|---|
+| **Java 21** | Language (records, pattern matching) | All services |
+| **Spring Boot 3.5** | Application framework | All services |
+| **Spring Web** | REST controllers | All services |
+| **Spring Data JPA + Hibernate** | Persistence | All services |
+| **PostgreSQL 16** | One database per service | All services |
+| **Flyway** | Schema migrations + seed data | All services |
+| **Spring Kafka** | Event streaming | reception, diagnostics, billing |
+| **Spring AMQP** | RabbitMQ commands | diagnostics, parts, billing |
+| **Spring WebSocket + STOMP + SockJS** | Live dashboard: `/topic/bays`, `/topic/stats`, `/topic/queue` | reception |
+| **Spring Cloud Gateway** | Routing, CORS | api-gateway |
+| **Spring Security + JWT** | Auth; roles `ADMIN` · `MECHANIC` · `WAREHOUSE` · `CASHIER` | api-gateway |
+| **Spring Boot Actuator** | Health, liveness, readiness probes | All services |
+| **springdoc-openapi** | Swagger UI | All services |
+| **MapStruct + Lombok** | DTO mapping, less boilerplate | All services |
+| **Bean Validation + @ControllerAdvice** | Input validation, global error handling | All services |
+| **JUnit 5 · Mockito · Testcontainers** | Unit and integration tests | All services |
+| **Maven multi-module** | Build; shared `common` module for events | Whole backend |
+
+### 🎨 Frontend
+
+| Technology | Purpose |
+|---|---|
+| **Angular** (standalone components) | Admin panel |
+| **TypeScript** | Language |
+| **RxJS** | `BehaviorSubject` for bay state, `combineLatest` for the dashboard, `debounceTime` + `distinctUntilChanged` + `switchMap` for plate search, `retry` / `catchError`, `takeUntilDestroyed` |
+| **@stomp/rx-stomp** | WebSocket client as Observables |
+| **Angular Material** | UI components |
+| **ngx-charts / Chart.js** | Reports and charts |
+| **HttpInterceptor + Route Guards** | JWT, correlation ID, role-based access |
+
+### 🚀 Infrastructure & DevOps
+
+| Technology | Purpose |
+|---|---|
+| **Docker** | Multi-stage images (Maven → `eclipse-temurin:21-jre`, Angular → nginx) |
+| **Docker Compose** | Local run: Postgres (4 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, all services |
+| **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
+| **Helm** | Manifests packaged as the `autoservice` chart |
+| **GitHub Actions** | `ci.yml`: build + test; `cd.yml`: build images, push to GHCR, bump Helm tags |
+| **GHCR** | Container registry |
+| **Argo CD** | GitOps: cluster state synced from `/helm` |
+
+---
+
+## 📁 Repository Structure
+
+```
+autoservice/
+├── pom.xml                  # parent POM: versions and plugins
+├── common/                  # shared events, topic/queue names, enums
+├── api-gateway/
+├── reception-service/
+├── diagnostics-service/
+├── parts-service/
+├── billing-service/
+├── admin-ui/                # Angular
+├── docker/                  # postgres init script, etc.
+├── docker-compose.yml
+├── k8s/                     # plain Kubernetes manifests
+├── helm/autoservice/        # Helm chart
+├── argocd/                  # Argo CD Application
+├── .github/workflows/       # CI/CD
+├── docs/                    # diagrams, event flow, API list
+└── README.md
+```
+
+---
+
+## 🌐 REST API
+
+All endpoints go through the gateway with the prefix `/api`.
+
+<details>
+<summary><b>🅿️ Reception</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/reception/visits` | Register car arrival |
+| `GET` | `/reception/visits?status=` | Visits filtered by status |
+| `GET` | `/reception/cars/in-service` | Count + list of cars in service |
+| `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
+| `CRUD` | `/reception/bays` | Manage service bays |
+| `PATCH` | `/reception/bays/{id}/status` | Change bay status |
+| `POST` | `/reception/bookings` | Online booking |
+</details>
+
+<details>
+<summary><b>🔧 Diagnostics</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/diagnostics/inspections` | Create inspection |
+| `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
+| `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
+| `PATCH` | `/diagnostics/visits/{id}/status` | Start / complete repair |
+| `GET` | `/diagnostics/mechanics` | Mechanics and workload |
+</details>
+
+<details>
+<summary><b>📦 Parts</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `CRUD` | `/parts` | Spare parts |
+| `GET` | `/parts/low-stock` | Parts below minimum level |
+| `GET` | `/parts/{id}/analogs` | Part analogs |
+| `CRUD` | `/parts/suppliers` | Suppliers |
+</details>
+
+<details>
+<summary><b>💳 Billing</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/billing/estimates/{visitId}` | Preliminary estimate |
+| `GET` | `/billing/invoices/{visitId}` | Final invoice |
+| `POST` | `/billing/invoices/{id}/pay` | Pay invoice |
+| `GET` | `/billing/reports?from=&to=` | Reports |
+</details>
+
+---
+
+## 🎬 Demo Scenario
+
+| Step | What happens | Where to see it |
+|:---:|---|---|
+| 1 | 🚗 **Toyota** arrives: *"squeak when braking"*. It gets **Bay 3**, the counter goes **5 → 6** | Dashboard in **two** browser windows |
+| 2 | 🔍 Mechanic finds **worn brake pads + discs** | Inspection page |
+| 3 | 📝 Estimate sent; client **approves pads, rejects discs**, so the discs are released (compensation) | Approval page, RabbitMQ UI |
+| 4 | 📦 Pads reserved; **filter out of stock** → `WAITING_PARTS` + auto supplier request | Warehouse page, Kafka UI |
+| 5 | 🔧 Parts arrive → `IN_REPAIR` → `RepairCompleted` | Car details timeline |
+| 6 | 💳 Invoice: labor + parts − loyalty discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
+| 7 | ☠️ A failing message lands in the **DLQ** | RabbitMQ Management UI |
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+| Tool | Version |
+|---|---|
+| JDK | 21 |
+| Maven | 3.9+ |
+| Docker Desktop | latest |
+| Node.js + Angular CLI | LTS |
+| Minikube + kubectl + Helm | latest |
+
+
+<div align="center">
+
+**Author:** `Rahim Mammadov` · Distributed Systems Final Project· 2026
+
+</div>
