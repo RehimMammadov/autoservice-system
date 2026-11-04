@@ -1,5 +1,7 @@
 package com.autoservice.reception.service;
 
+import com.autoservice.common.event.car.CarArrivedEvent;
+import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.model.VisitStatus;
 import com.autoservice.reception.dto.request.CreateVisitRequest;
 import com.autoservice.reception.dto.response.CarHistoryResponse;
@@ -15,6 +17,8 @@ import com.autoservice.reception.mapper.VisitMapper;
 import com.autoservice.reception.repository.VisitRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +34,7 @@ public class VisitService {
     private final CarService carService;
     private final VisitMapper visitMapper;
     private final CarMapper carMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
@@ -50,6 +55,18 @@ public class VisitService {
 
         log.info("Car {} arrived: visit {} registered with status {}",
                 car.getPlateNumber(), saved.getId(), saved.getStatus());
+
+        eventPublisher.publishEvent(CarArrivedEvent.of(
+                MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                saved.getId(),
+                client.getId(),
+                car.getPlateNumber(),
+                car.getVin(),
+                car.getBrand(),
+                car.getModel(),
+                saved.getMileage(),
+                saved.getComplaint()));
+
         return visitMapper.toResponse(saved);
     }
 
