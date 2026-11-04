@@ -59,7 +59,6 @@
 - [REST API](#-rest-api)
 - [Demo Scenario](#-demo-scenario)
 - [Getting Started](#-getting-started)
-- [Development Tree](#-development-tree)
 
 ---
 
@@ -437,8 +436,20 @@ docker compose up -d
 |---|---|---|
 | Kafka UI | http://localhost:8090 | – |
 | RabbitMQ Management | http://localhost:15672 | from `.env` |
-| PostgreSQL | `localhost:5432` | from `.env` |
+| PostgreSQL | `localhost:5433` | from `.env` |
 | Kafka (from host) | `localhost:9092` | – |
+
+### Run reception-service
+
+```bash
+mvn clean install
+mvn -pl reception-service spring-boot:run
+```
+
+| | URL |
+|---|---|
+| Swagger UI | http://localhost:8081/swagger-ui.html |
+| Health | http://localhost:8081/actuator/health |
 
 ### Commit convention
 
