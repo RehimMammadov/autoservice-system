@@ -17,6 +17,9 @@ public record VisitResponse(
         Long carId,
         String plateNumber,
         String brand,
-        String model
+        String model,
+        Long bayId,
+        String bayName,
+        Instant bayAssignedAt
 ) {
 }

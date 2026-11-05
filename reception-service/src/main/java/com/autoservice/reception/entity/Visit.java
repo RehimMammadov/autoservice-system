@@ -49,6 +49,13 @@ public class Visit {
     @Column(nullable = false, length = 30)
     private VisitStatus status;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bay_id")
+    private ServiceBay bay;
+
+    @Column(name = "bay_assigned_at")
+    private Instant bayAssignedAt;
+
     @Column(name = "arrived_at", nullable = false, updatable = false)
     private Instant arrivedAt;
 

@@ -35,6 +35,7 @@ public class VisitService {
     private final VisitMapper visitMapper;
     private final CarMapper carMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final BayAssignmentService bayAssignmentService;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
@@ -66,6 +67,8 @@ public class VisitService {
                 car.getModel(),
                 saved.getMileage(),
                 saved.getComplaint()));
+
+        bayAssignmentService.assignOnArrival(saved);
 
         return visitMapper.toResponse(saved);
     }
