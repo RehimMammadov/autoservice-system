@@ -17,6 +17,8 @@ public interface VisitMapper {
     @Mapping(target = "plateNumber", source = "car.plateNumber")
     @Mapping(target = "brand", source = "car.brand")
     @Mapping(target = "model", source = "car.model")
+    @Mapping(target = "bayId", source = "bay.id")
+    @Mapping(target = "bayName", source = "bay.name")
     VisitResponse toResponse(Visit visit);
 
     List<VisitResponse> toResponses(List<Visit> visits);
