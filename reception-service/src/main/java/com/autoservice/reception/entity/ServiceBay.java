@@ -53,6 +53,11 @@ public class ServiceBay {
         currentVisit = visit;
     }
 
+    public void free() {
+        status = BayStatus.FREE;
+        currentVisit = null;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

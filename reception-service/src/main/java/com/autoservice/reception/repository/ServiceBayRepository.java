@@ -27,6 +27,8 @@ public interface ServiceBayRepository extends JpaRepository<ServiceBay, Long> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     Optional<ServiceBay> findFirstByStatusOrderByIdAsc(BayStatus status);
 
+    long countByStatus(BayStatus status);
+
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);

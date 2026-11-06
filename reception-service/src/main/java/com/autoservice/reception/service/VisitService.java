@@ -1,8 +1,11 @@
 package com.autoservice.reception.service;
 
 import com.autoservice.common.event.car.CarArrivedEvent;
+import com.autoservice.common.event.car.CarReleasedEvent;
+import com.autoservice.common.event.car.VisitCancelledEvent;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.model.VisitStatus;
+import com.autoservice.reception.dto.request.CancelVisitRequest;
 import com.autoservice.reception.dto.request.CreateVisitRequest;
 import com.autoservice.reception.dto.response.CarHistoryResponse;
 import com.autoservice.reception.dto.response.CarsInServiceResponse;
@@ -22,12 +25,19 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class VisitService {
+
+    private static final Set<VisitStatus> CANCELLABLE = EnumSet.of(VisitStatus.WAITING_BAY, VisitStatus.WAITING_INSPECTION);
+    private static final Set<VisitStatus> RELEASABLE = EnumSet.of(VisitStatus.READY, VisitStatus.REJECTED_BY_CLIENT);
 
     private final VisitRepository visitRepository;
     private final ClientService clientService;
@@ -36,13 +46,14 @@ public class VisitService {
     private final CarMapper carMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final BayAssignmentService bayAssignmentService;
+    private final QueueService queueService;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
         Client client = clientService.findOrCreate(request.client());
         Car car = carService.registerOrUpdate(request.car(), client);
 
-        if (visitRepository.existsByCarIdAndStatusNot(car.getId(), VisitStatus.RELEASED)) {
+        if (visitRepository.existsByCarIdAndStatusNotIn(car.getId(), VisitStatus.CLOSED)) {
             throw new ConflictException("Car " + car.getPlateNumber() + " is already in service");
         }
 
@@ -58,7 +69,7 @@ public class VisitService {
                 car.getPlateNumber(), saved.getId(), saved.getStatus());
 
         eventPublisher.publishEvent(CarArrivedEvent.of(
-                MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                correlationId(),
                 saved.getId(),
                 client.getId(),
                 car.getPlateNumber(),
@@ -70,7 +81,49 @@ public class VisitService {
 
         bayAssignmentService.assignOnArrival(saved);
 
-        return visitMapper.toResponse(saved);
+        return withQueuePosition(visitMapper.toResponse(saved));
+    }
+
+    @Transactional
+    public VisitResponse cancel(Long id, CancelVisitRequest request) {
+        Visit visit = getForUpdate(id);
+        if (!CANCELLABLE.contains(visit.getStatus())) {
+            throw new ConflictException("Visit " + id + " cannot be cancelled in status " + visit.getStatus()
+                    + ", only before inspection starts");
+        }
+
+        String reason = request.reason().trim();
+        visit.setStatus(VisitStatus.CANCELLED);
+        visit.setCancelReason(reason);
+        visit.setReleasedAt(Instant.now());
+        log.info("Visit {} for car {} cancelled: {}", id, visit.getCar().getPlateNumber(), reason);
+
+        Long bayId = visit.getBay() != null ? visit.getBay().getId() : null;
+        eventPublisher.publishEvent(VisitCancelledEvent.of(
+                correlationId(), visit.getId(), visit.getCar().getPlateNumber(), bayId, reason));
+
+        bayAssignmentService.releaseBay(visit);
+        return visitMapper.toResponse(visit);
+    }
+
+    @Transactional
+    public VisitResponse release(Long id) {
+        Visit visit = getForUpdate(id);
+        if (!RELEASABLE.contains(visit.getStatus())) {
+            throw new ConflictException("Visit " + id + " cannot be released in status " + visit.getStatus()
+                    + ", car must be READY or REJECTED_BY_CLIENT");
+        }
+
+        visit.setStatus(VisitStatus.RELEASED);
+        visit.setReleasedAt(Instant.now());
+        log.info("Car {} released to client (visit {})", visit.getCar().getPlateNumber(), id);
+
+        Long bayId = visit.getBay() != null ? visit.getBay().getId() : null;
+        eventPublisher.publishEvent(CarReleasedEvent.of(
+                correlationId(), visit.getId(), visit.getCar().getPlateNumber(), bayId));
+
+        bayAssignmentService.releaseBay(visit);
+        return visitMapper.toResponse(visit);
     }
 
     @Transactional(readOnly = true)
@@ -78,28 +131,55 @@ public class VisitService {
         List<Visit> visits = status == null
                 ? visitRepository.findAllByOrderByArrivedAtDesc()
                 : visitRepository.findByStatusOrderByArrivedAtDesc(status);
-        return visitMapper.toResponses(visits);
+        return withQueuePositions(visitMapper.toResponses(visits));
     }
 
     @Transactional(readOnly = true)
     public VisitResponse findById(Long id) {
         return visitRepository.findWithDetailsById(id)
                 .map(visitMapper::toResponse)
+                .map(this::withQueuePosition)
                 .orElseThrow(() -> new NotFoundException("Visit " + id + " not found"));
     }
 
     @Transactional(readOnly = true)
     public CarsInServiceResponse findCarsInService() {
-        List<VisitResponse> visits = visitMapper.toResponses(
-                visitRepository.findByStatusNotOrderByArrivedAtAsc(VisitStatus.RELEASED));
+        List<VisitResponse> visits = withQueuePositions(visitMapper.toResponses(
+                visitRepository.findByStatusNotInOrderByArrivedAtAsc(VisitStatus.CLOSED)));
         return new CarsInServiceResponse(visits.size(), visits);
     }
 
     @Transactional(readOnly = true)
     public CarHistoryResponse findCarHistory(String plateNumber) {
         Car car = carService.getByPlate(plateNumber);
-        List<VisitResponse> visits = visitMapper.toResponses(
-                visitRepository.findByCarPlateNumberOrderByArrivedAtDesc(car.getPlateNumber()));
+        List<VisitResponse> visits = withQueuePositions(visitMapper.toResponses(
+                visitRepository.findByCarPlateNumberOrderByArrivedAtDesc(car.getPlateNumber())));
         return new CarHistoryResponse(carMapper.toResponse(car), visits.size(), visits);
+    }
+
+    private Visit getForUpdate(Long id) {
+        return visitRepository.findForUpdateById(id)
+                .orElseThrow(() -> new NotFoundException("Visit " + id + " not found"));
+    }
+
+    private VisitResponse withQueuePosition(VisitResponse visit) {
+        if (visit.status() != VisitStatus.WAITING_BAY) {
+            return visit;
+        }
+        return visit.withQueuePosition(queueService.positions().get(visit.id()));
+    }
+
+    private List<VisitResponse> withQueuePositions(List<VisitResponse> visits) {
+        if (visits.stream().noneMatch(visit -> visit.status() == VisitStatus.WAITING_BAY)) {
+            return visits;
+        }
+        Map<Long, Integer> positions = queueService.positions();
+        return visits.stream()
+                .map(visit -> visit.withQueuePosition(positions.get(visit.id())))
+                .toList();
+    }
+
+    private String correlationId() {
+        return MDC.get(MessageHeaders.MDC_CORRELATION_ID);
     }
 }

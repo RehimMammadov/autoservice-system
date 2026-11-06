@@ -7,10 +7,12 @@ import java.time.Instant;
 public record VisitResponse(
         Long id,
         VisitStatus status,
+        Integer queuePosition,
         String complaint,
         Integer mileage,
         Instant arrivedAt,
         Instant releasedAt,
+        String cancelReason,
         Long clientId,
         String clientName,
         String clientPhone,
@@ -22,4 +24,9 @@ public record VisitResponse(
         String bayName,
         Instant bayAssignedAt
 ) {
+
+    public VisitResponse withQueuePosition(Integer position) {
+        return new VisitResponse(id, status, position, complaint, mileage, arrivedAt, releasedAt, cancelReason,
+                clientId, clientName, clientPhone, carId, plateNumber, brand, model, bayId, bayName, bayAssignedAt);
+    }
 }

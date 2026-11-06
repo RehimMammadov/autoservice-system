@@ -56,6 +56,9 @@ public class Visit {
     @Column(name = "bay_assigned_at")
     private Instant bayAssignedAt;
 
+    @Column(name = "cancel_reason", length = 300)
+    private String cancelReason;
+
     @Column(name = "arrived_at", nullable = false, updatable = false)
     private Instant arrivedAt;
 
