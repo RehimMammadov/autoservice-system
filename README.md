@@ -425,6 +425,37 @@ All endpoints go through the gateway with the prefix `/api`.
 | Minikube + kubectl + Helm | latest |
 
 
+### Run infrastructure
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+| Service | URL | Credentials |
+|---|---|---|
+| Kafka UI | http://localhost:8090 | – |
+| RabbitMQ Management | http://localhost:15672 | from `.env` |
+| PostgreSQL | `localhost:5433` | from `.env` |
+| Kafka (from host) | `localhost:9092` | – |
+
+### Run reception-service
+
+```bash
+mvn clean install
+mvn -pl reception-service spring-boot:run
+```
+
+| | URL |
+|---|---|
+| Swagger UI | http://localhost:8081/swagger-ui.html |
+| Health | http://localhost:8081/actuator/health |
+
+### Commit convention
+
+[Conventional Commits](https://www.conventionalcommits.org/): `feat(scope):` · `chore:` · `test:` · `build:` · `ci:` · `deploy(k8s):` · `docs:`
+
+
 <div align="center">
 
 **Author:** `Rahim Mammadov` · Distributed Systems Final Project· 2026
