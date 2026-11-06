@@ -1,6 +1,7 @@
 package com.autoservice.reception.controller;
 
 import com.autoservice.common.model.VisitStatus;
+import com.autoservice.reception.dto.request.CancelVisitRequest;
 import com.autoservice.reception.dto.request.CreateVisitRequest;
 import com.autoservice.reception.dto.response.VisitResponse;
 import com.autoservice.reception.service.VisitService;
@@ -33,6 +34,18 @@ public class VisitController {
     @ResponseStatus(HttpStatus.CREATED)
     public VisitResponse registerArrival(@Valid @RequestBody CreateVisitRequest request) {
         return visitService.registerArrival(request);
+    }
+
+    @Operation(summary = "Cancel visit before inspection; a freed bay goes to the next car in queue")
+    @PostMapping("/{id}/cancel")
+    public VisitResponse cancel(@PathVariable Long id, @Valid @RequestBody CancelVisitRequest request) {
+        return visitService.cancel(id, request);
+    }
+
+    @Operation(summary = "Release car to client; the freed bay goes to the next car in queue")
+    @PostMapping("/{id}/release")
+    public VisitResponse release(@PathVariable Long id) {
+        return visitService.release(id);
     }
 
     @Operation(summary = "List visits, optionally filtered by status")

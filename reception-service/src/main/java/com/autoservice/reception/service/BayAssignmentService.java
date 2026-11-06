@@ -54,6 +54,23 @@ public class BayAssignmentService {
         return assigned;
     }
 
+    @Transactional
+    public Long releaseBay(Visit visit) {
+        ServiceBay bay = visit.getBay();
+        if (bay == null || bay.getCurrentVisit() == null || !bay.getCurrentVisit().getId().equals(visit.getId())) {
+            return null;
+        }
+        bay.free();
+        bayRepository.flush();
+        log.info("{} is free: car {} left (visit {})", bay.getName(), visit.getCar().getPlateNumber(), visit.getId());
+
+        int assigned = assignWaitingVisits();
+        if (assigned == 0) {
+            log.info("{} stays free: waiting queue is empty", bay.getName());
+        }
+        return bay.getId();
+    }
+
     private void assign(ServiceBay bay, Visit visit) {
         bay.occupy(visit);
         visit.setBay(bay);

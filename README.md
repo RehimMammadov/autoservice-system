@@ -355,6 +355,9 @@ All endpoints go through the gateway with the prefix `/api`.
 |---|---|---|
 | `POST` | `/reception/visits` | Register car arrival |
 | `GET` | `/reception/visits?status=` | Visits filtered by status |
+| `POST` | `/reception/visits/{id}/cancel` | Cancel visit before inspection |
+| `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay |
+| `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
 | `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
 | `CRUD` | `/reception/bays` | Manage service bays |

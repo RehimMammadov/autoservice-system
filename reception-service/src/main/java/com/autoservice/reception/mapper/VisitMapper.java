@@ -10,6 +10,7 @@ import java.util.List;
 @Mapper
 public interface VisitMapper {
 
+    @Mapping(target = "queuePosition", ignore = true)
     @Mapping(target = "clientId", source = "client.id")
     @Mapping(target = "clientName", source = "client.fullName")
     @Mapping(target = "clientPhone", source = "client.phone")
