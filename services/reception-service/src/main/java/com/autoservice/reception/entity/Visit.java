@@ -59,6 +59,9 @@ public class Visit {
     @Column(name = "cancel_reason", length = 300)
     private String cancelReason;
 
+    @Column(name = "estimated_ready_at")
+    private Instant estimatedReadyAt;
+
     @Column(name = "arrived_at", nullable = false, updatable = false)
     private Instant arrivedAt;
 

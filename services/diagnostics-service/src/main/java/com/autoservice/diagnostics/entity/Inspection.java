@@ -66,6 +66,18 @@ public class Inspection {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
+    @Column(name = "repair_started_at")
+    private Instant repairStartedAt;
+
+    @Column(name = "estimated_completion_at")
+    private Instant estimatedCompletionAt;
+
+    @Column(name = "repair_completed_at")
+    private Instant repairCompletedAt;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -84,6 +96,18 @@ public class Inspection {
 
     public BigDecimal getTotalLaborHours() {
         return faults.stream().map(Fault::getLaborHours).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public List<Fault> getApprovedFaults() {
+        return faults.stream().filter(Fault::isApproved).sorted(BY_PRIORITY).toList();
+    }
+
+    public List<Fault> getRejectedFaults() {
+        return faults.stream().filter(Fault::isRejected).sorted(BY_PRIORITY).toList();
+    }
+
+    public BigDecimal getApprovedLaborHours() {
+        return faults.stream().filter(Fault::isApproved).map(Fault::getLaborHours).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @PrePersist

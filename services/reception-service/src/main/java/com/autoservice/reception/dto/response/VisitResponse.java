@@ -13,6 +13,7 @@ public record VisitResponse(
         Instant arrivedAt,
         Instant releasedAt,
         String cancelReason,
+        Instant estimatedReadyAt,
         Long clientId,
         String clientName,
         String clientPhone,
@@ -27,6 +28,6 @@ public record VisitResponse(
 
     public VisitResponse withQueuePosition(Integer position) {
         return new VisitResponse(id, status, position, complaint, mileage, arrivedAt, releasedAt, cancelReason,
-                clientId, clientName, clientPhone, carId, plateNumber, brand, model, bayId, bayName, bayAssignedAt);
+                estimatedReadyAt, clientId, clientName, clientPhone, carId, plateNumber, brand, model, bayId, bayName, bayAssignedAt);
     }
 }

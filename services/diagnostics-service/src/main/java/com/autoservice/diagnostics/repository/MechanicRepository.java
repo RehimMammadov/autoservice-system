@@ -2,6 +2,7 @@ package com.autoservice.diagnostics.repository;
 
 import com.autoservice.common.model.Specialization;
 import com.autoservice.diagnostics.entity.Mechanic;
+import com.autoservice.diagnostics.model.ApprovalStatus;
 import com.autoservice.diagnostics.model.InspectionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -22,10 +23,12 @@ public interface MechanicRepository extends JpaRepository<Mechanic, Long> {
 
     @Query("""
             select f.mechanic.id, count(f) from Fault f
-            where f.inspection.status not in :finished
+            where f.inspection.status not in :noActiveWork
+              and f.approval <> :rejected
             group by f.mechanic.id
             """)
-    List<Object[]> countOpenFaultsByMechanic(@Param("finished") Collection<InspectionStatus> finished);
+    List<Object[]> countOpenFaultsByMechanic(@Param("noActiveWork") Collection<InspectionStatus> noActiveWork,
+                                             @Param("rejected") ApprovalStatus rejected);
 
     @Query("""
             select i.inspector.id, count(i) from Inspection i
