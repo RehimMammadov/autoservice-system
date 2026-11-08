@@ -30,6 +30,10 @@ spring:
         delivery.timeout.ms: 30000
         request.timeout.ms: 10000
 
+app:
+  websocket:
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
+
 management:
   endpoints:
     web:
