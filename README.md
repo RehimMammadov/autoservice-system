@@ -326,11 +326,12 @@ sequenceDiagram
 autoservice/
 ├── pom.xml                  # parent POM: versions and plugins
 ├── common/                  # shared events, topic/queue names, enums
-├── api-gateway/
-├── reception-service/
-├── diagnostics-service/
-├── parts-service/
-├── billing-service/
+├── services/
+│   ├── api-gateway/
+│   ├── reception-service/
+│   ├── diagnostics-service/
+│   ├── parts-service/
+│   └── billing-service/
 ├── admin-ui/                # Angular
 ├── docker/                  # postgres init script, etc.
 ├── docker-compose.yml
@@ -456,8 +457,8 @@ docker compose up -d
 
 ```bash
 mvn clean install
-mvn -pl reception-service spring-boot:run
-mvn -pl diagnostics-service spring-boot:run
+mvn -pl services/reception-service spring-boot:run
+mvn -pl services/diagnostics-service spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
