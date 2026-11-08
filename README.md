@@ -362,6 +362,8 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
+| `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
+| `WS` | `/ws` (STOMP) | Live updates: `/topic/bays`, `/topic/cars-in-service` |
 | `POST` | `/reception/bookings` | Online booking |
 </details>
 
