@@ -1,5 +1,8 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
+import com.autoservice.common.messaging.MessageHeaders;
+import com.autoservice.common.model.Specialization;
 import com.autoservice.diagnostics.dto.request.CreateInspectionRequest;
 import com.autoservice.diagnostics.dto.request.FaultRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
@@ -17,12 +20,15 @@ import com.autoservice.diagnostics.repository.FaultRepository;
 import com.autoservice.diagnostics.repository.InspectionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -34,25 +40,55 @@ public class InspectionService {
     private final MechanicService mechanicService;
     private final InspectionMapper inspectionMapper;
     private final FaultMapper faultMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public InspectionResponse create(CreateInspectionRequest request) {
-        if (inspectionRepository.existsByVisitId(request.visitId())) {
-            throw new ConflictException("Inspection for visit " + request.visitId() + " already exists");
+        return startForVisit(request.visitId(), request.plateNumber(), request.complaint(), request.specialization())
+                .map(inspectionMapper::toResponse)
+                .orElseThrow(() -> new ConflictException("Inspection for visit " + request.visitId() + " already exists"));
+    }
+
+    @Transactional
+    public Optional<Inspection> startForVisit(Long visitId, String plateNumber, String complaint,
+                                              Specialization specialization) {
+        if (inspectionRepository.existsByVisitId(visitId)) {
+            return Optional.empty();
         }
-        Mechanic inspector = mechanicService.pickLeastLoaded(request.specialization());
+        Mechanic inspector = mechanicService.pickLeastLoaded(specialization);
 
         Inspection inspection = new Inspection();
-        inspection.setVisitId(request.visitId());
-        inspection.setPlateNumber(request.plateNumber().trim().toUpperCase(Locale.ROOT));
-        inspection.setComplaint(request.complaint().trim());
+        inspection.setVisitId(visitId);
+        inspection.setPlateNumber(plateNumber.trim().toUpperCase(Locale.ROOT));
+        inspection.setComplaint(complaint.trim());
         inspection.setStatus(InspectionStatus.IN_PROGRESS);
         inspection.setInspector(inspector);
         inspection = inspectionRepository.save(inspection);
 
         log.info("Inspection {} started for visit {} ({}), inspector {}",
                 inspection.getId(), inspection.getVisitId(), inspection.getPlateNumber(), inspector.getFullName());
-        return inspectionMapper.toResponse(inspection);
+        return Optional.of(inspection);
+    }
+
+    @Transactional
+    public void cancelForVisit(Long visitId, String reason) {
+        inspectionRepository.findByVisitId(visitId)
+                .filter(inspection -> !inspection.getStatus().isFinished())
+                .ifPresentOrElse(inspection -> {
+                    inspection.setStatus(InspectionStatus.CANCELLED);
+                    log.info("Inspection {} cancelled because visit {} was cancelled: {}",
+                            inspection.getId(), visitId, reason);
+                }, () -> log.info("Visit {} cancelled, no open inspection to cancel", visitId));
+    }
+
+    @Transactional
+    public void closeForVisit(Long visitId) {
+        inspectionRepository.findByVisitId(visitId)
+                .filter(inspection -> !inspection.getStatus().isFinished())
+                .ifPresentOrElse(inspection -> {
+                    inspection.setStatus(InspectionStatus.CLOSED);
+                    log.info("Inspection {} closed: car of visit {} was released", inspection.getId(), visitId);
+                }, () -> log.info("Visit {} released, no open inspection to close", visitId));
     }
 
     @Transactional(readOnly = true)
@@ -123,6 +159,14 @@ public class InspectionService {
         inspection.setCompletedAt(Instant.now());
         log.info("Inspection {} completed for visit {}: {} fault(s), {} labor hours",
                 inspectionId, inspection.getVisitId(), inspection.getFaultCount(), inspection.getTotalLaborHours());
+
+        eventPublisher.publishEvent(DiagnosisCompletedEvent.of(
+                MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                inspection.getVisitId(),
+                inspection.getId(),
+                inspection.getInspector().getId(),
+                inspection.getFaultCount(),
+                inspection.getTotalLaborHours()));
         return inspectionMapper.toResponse(inspection);
     }
 

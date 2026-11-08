@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface MechanicRepository extends JpaRepository<Mechanic, Long> {
@@ -21,10 +22,10 @@ public interface MechanicRepository extends JpaRepository<Mechanic, Long> {
 
     @Query("""
             select f.mechanic.id, count(f) from Fault f
-            where f.inspection.status <> :closed
+            where f.inspection.status not in :finished
             group by f.mechanic.id
             """)
-    List<Object[]> countOpenFaultsByMechanic(@Param("closed") InspectionStatus closed);
+    List<Object[]> countOpenFaultsByMechanic(@Param("finished") Collection<InspectionStatus> finished);
 
     @Query("""
             select i.inspector.id, count(i) from Inspection i
