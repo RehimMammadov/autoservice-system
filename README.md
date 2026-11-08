@@ -212,7 +212,7 @@ flowchart TB
 
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
-| `car-events` | `CarArrived` · `CarAssignedToBay` · `CarReleased` | reception | diagnostics, billing |
+| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
 | `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
 | `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsArrived` | parts | diagnostics, reception |
 
@@ -326,11 +326,12 @@ sequenceDiagram
 autoservice/
 ├── pom.xml                  # parent POM: versions and plugins
 ├── common/                  # shared events, topic/queue names, enums
-├── api-gateway/
-├── reception-service/
-├── diagnostics-service/
-├── parts-service/
-├── billing-service/
+├── services/
+│   ├── api-gateway/
+│   ├── reception-service/
+│   ├── diagnostics-service/
+│   ├── parts-service/
+│   └── billing-service/
 ├── admin-ui/                # Angular
 ├── docker/                  # postgres init script, etc.
 ├── docker-compose.yml
@@ -355,10 +356,15 @@ All endpoints go through the gateway with the prefix `/api`.
 |---|---|---|
 | `POST` | `/reception/visits` | Register car arrival |
 | `GET` | `/reception/visits?status=` | Visits filtered by status |
+| `POST` | `/reception/visits/{id}/cancel` | Cancel visit before inspection |
+| `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay |
+| `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
 | `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
+| `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
+| `WS` | `/ws` (STOMP) | Live updates: `/topic/bays`, `/topic/cars-in-service` |
 | `POST` | `/reception/bookings` | Online booking |
 </details>
 
@@ -367,11 +373,19 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/diagnostics/inspections` | Create inspection |
+| `POST` | `/diagnostics/inspections` | Start inspection, least loaded inspector |
+| `GET` | `/diagnostics/inspections?status=` | Inspections filtered by status |
+| `GET` | `/diagnostics/inspections/{id}` | Inspection with faults, CRITICAL first |
+| `POST` | `/diagnostics/inspections/{id}/faults` | Record fault, mechanic by specialization |
+| `DELETE` | `/diagnostics/inspections/{id}/faults/{faultId}` | Remove fault while in progress |
+| `POST` | `/diagnostics/inspections/{id}/complete` | Complete inspection |
+| `GET` | `/diagnostics/visits/{id}/inspection` | Inspection of a visit |
 | `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
 | `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
 | `PATCH` | `/diagnostics/visits/{id}/status` | Start / complete repair |
-| `GET` | `/diagnostics/mechanics` | Mechanics and workload |
+| `GET` | `/diagnostics/mechanics?specialization=` | Mechanics and workload |
+| `POST` | `/diagnostics/mechanics` | Hire mechanic |
+| `PATCH` | `/diagnostics/mechanics/{id}/active` | Activate / deactivate mechanic |
 </details>
 
 <details>
@@ -439,17 +453,18 @@ docker compose up -d
 | PostgreSQL | `localhost:5433` | from `.env` |
 | Kafka (from host) | `localhost:9092` | – |
 
-### Run reception-service
+### Run services
 
 ```bash
 mvn clean install
-mvn -pl reception-service spring-boot:run
+mvn -pl services/reception-service spring-boot:run
+mvn -pl services/diagnostics-service spring-boot:run
 ```
 
-| | URL |
-|---|---|
-| Swagger UI | http://localhost:8081/swagger-ui.html |
-| Health | http://localhost:8081/actuator/health |
+| Service | Swagger UI | Health |
+|---|---|---|
+| reception-service | http://localhost:8081/swagger-ui.html | http://localhost:8081/actuator/health |
+| diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 
 ### Commit convention
 
