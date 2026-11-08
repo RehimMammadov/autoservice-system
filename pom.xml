@@ -20,8 +20,8 @@
 
     <modules>
         <module>common</module>
-        <module>reception-service</module>
-        <module>diagnostics-service</module>
+        <module>services/reception-service</module>
+        <module>services/diagnostics-service</module>
     </modules>
 
     <properties>
