@@ -212,7 +212,7 @@ flowchart TB
 
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
-| `car-events` | `CarArrived` · `CarAssignedToBay` · `CarReleased` | reception | diagnostics, billing |
+| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
 | `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
 | `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsArrived` | parts | diagnostics, reception |
 

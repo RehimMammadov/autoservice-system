@@ -89,13 +89,13 @@ public class MechanicService {
     }
 
     private boolean hasOpenWork(Long id) {
-        return faultRepository.existsByMechanicIdAndInspectionStatusNot(id, InspectionStatus.CLOSED)
+        return faultRepository.existsByMechanicIdAndInspectionStatusNotIn(id, InspectionStatus.FINISHED)
                 || inspectionRepository.existsByInspectorIdAndStatus(id, InspectionStatus.IN_PROGRESS);
     }
 
     private Map<Long, Long> workloads() {
         Map<Long, Long> workloads = new HashMap<>();
-        mechanicRepository.countOpenFaultsByMechanic(InspectionStatus.CLOSED)
+        mechanicRepository.countOpenFaultsByMechanic(InspectionStatus.FINISHED)
                 .forEach(row -> workloads.merge((Long) row[0], (Long) row[1], Long::sum));
         mechanicRepository.countInspectionsByInspector(InspectionStatus.IN_PROGRESS)
                 .forEach(row -> workloads.merge((Long) row[0], (Long) row[1], Long::sum));

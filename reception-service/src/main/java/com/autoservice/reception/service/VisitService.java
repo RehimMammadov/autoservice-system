@@ -17,6 +17,7 @@ import com.autoservice.reception.exception.ConflictException;
 import com.autoservice.reception.exception.NotFoundException;
 import com.autoservice.reception.mapper.CarMapper;
 import com.autoservice.reception.mapper.VisitMapper;
+import com.autoservice.reception.messaging.BayMapChangedEvent;
 import com.autoservice.reception.repository.VisitRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -124,6 +125,19 @@ public class VisitService {
 
         bayAssignmentService.releaseBay(visit);
         return visitMapper.toResponse(visit);
+    }
+
+    @Transactional
+    public void markInspected(Long visitId, int faultCount) {
+        Visit visit = getForUpdate(visitId);
+        if (visit.getStatus() != VisitStatus.WAITING_INSPECTION) {
+            log.warn("Diagnosis completed for visit {} ignored: visit is {}", visitId, visit.getStatus());
+            return;
+        }
+        visit.setStatus(VisitStatus.INSPECTED);
+        log.info("Car {} inspected (visit {}): {} fault(s) found",
+                visit.getCar().getPlateNumber(), visitId, faultCount);
+        eventPublisher.publishEvent(new BayMapChangedEvent(visit.getBay() != null ? visit.getBay().getId() : null));
     }
 
     @Transactional(readOnly = true)
