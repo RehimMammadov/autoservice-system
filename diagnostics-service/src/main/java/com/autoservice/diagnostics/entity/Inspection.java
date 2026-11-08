@@ -1,0 +1,100 @@
+package com.autoservice.diagnostics.entity;
+
+import com.autoservice.diagnostics.model.InspectionStatus;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+@Entity
+@Table(name = "inspections")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Inspection {
+
+    private static final Comparator<Fault> BY_PRIORITY =
+            Comparator.comparing(Fault::getPriority).thenComparing(Fault::getId, Comparator.nullsLast(Long::compare));
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "visit_id", nullable = false, unique = true, updatable = false)
+    private Long visitId;
+
+    @Column(name = "plate_number", nullable = false, length = 12)
+    private String plateNumber;
+
+    @Column(nullable = false, length = 500)
+    private String complaint;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private InspectionStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "inspector_id", nullable = false)
+    private Mechanic inspector;
+
+    @OneToMany(mappedBy = "inspection", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Fault> faults = new ArrayList<>();
+
+    @Column(name = "started_at", nullable = false, updatable = false)
+    private Instant startedAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    public void addFault(Fault fault) {
+        fault.setInspection(this);
+        faults.add(fault);
+    }
+
+    public List<Fault> getFaultsByPriority() {
+        return faults.stream().sorted(BY_PRIORITY).toList();
+    }
+
+    public int getFaultCount() {
+        return faults.size();
+    }
+
+    public BigDecimal getTotalLaborHours() {
+        return faults.stream().map(Fault::getLaborHours).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        startedAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+}

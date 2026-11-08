@@ -372,11 +372,19 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/diagnostics/inspections` | Create inspection |
+| `POST` | `/diagnostics/inspections` | Start inspection, least loaded inspector |
+| `GET` | `/diagnostics/inspections?status=` | Inspections filtered by status |
+| `GET` | `/diagnostics/inspections/{id}` | Inspection with faults, CRITICAL first |
+| `POST` | `/diagnostics/inspections/{id}/faults` | Record fault, mechanic by specialization |
+| `DELETE` | `/diagnostics/inspections/{id}/faults/{faultId}` | Remove fault while in progress |
+| `POST` | `/diagnostics/inspections/{id}/complete` | Complete inspection |
+| `GET` | `/diagnostics/visits/{id}/inspection` | Inspection of a visit |
 | `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
 | `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
 | `PATCH` | `/diagnostics/visits/{id}/status` | Start / complete repair |
-| `GET` | `/diagnostics/mechanics` | Mechanics and workload |
+| `GET` | `/diagnostics/mechanics?specialization=` | Mechanics and workload |
+| `POST` | `/diagnostics/mechanics` | Hire mechanic |
+| `PATCH` | `/diagnostics/mechanics/{id}/active` | Activate / deactivate mechanic |
 </details>
 
 <details>
@@ -444,17 +452,18 @@ docker compose up -d
 | PostgreSQL | `localhost:5433` | from `.env` |
 | Kafka (from host) | `localhost:9092` | – |
 
-### Run reception-service
+### Run services
 
 ```bash
 mvn clean install
 mvn -pl reception-service spring-boot:run
+mvn -pl diagnostics-service spring-boot:run
 ```
 
-| | URL |
-|---|---|
-| Swagger UI | http://localhost:8081/swagger-ui.html |
-| Health | http://localhost:8081/actuator/health |
+| Service | Swagger UI | Health |
+|---|---|---|
+| reception-service | http://localhost:8081/swagger-ui.html | http://localhost:8081/actuator/health |
+| diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 
 ### Commit convention
 
