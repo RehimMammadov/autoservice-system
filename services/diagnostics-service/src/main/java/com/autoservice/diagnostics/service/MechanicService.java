@@ -9,6 +9,7 @@ import com.autoservice.diagnostics.exception.BusinessRuleException;
 import com.autoservice.diagnostics.exception.ConflictException;
 import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.MechanicMapper;
+import com.autoservice.diagnostics.model.ApprovalStatus;
 import com.autoservice.diagnostics.model.InspectionStatus;
 import com.autoservice.diagnostics.repository.FaultRepository;
 import com.autoservice.diagnostics.repository.InspectionRepository;
@@ -89,13 +90,13 @@ public class MechanicService {
     }
 
     private boolean hasOpenWork(Long id) {
-        return faultRepository.existsByMechanicIdAndInspectionStatusNotIn(id, InspectionStatus.FINISHED)
+        return faultRepository.existsOpenFaultForMechanic(id, InspectionStatus.NO_ACTIVE_WORK, ApprovalStatus.REJECTED)
                 || inspectionRepository.existsByInspectorIdAndStatus(id, InspectionStatus.IN_PROGRESS);
     }
 
     private Map<Long, Long> workloads() {
         Map<Long, Long> workloads = new HashMap<>();
-        mechanicRepository.countOpenFaultsByMechanic(InspectionStatus.FINISHED)
+        mechanicRepository.countOpenFaultsByMechanic(InspectionStatus.NO_ACTIVE_WORK, ApprovalStatus.REJECTED)
                 .forEach(row -> workloads.merge((Long) row[0], (Long) row[1], Long::sum));
         mechanicRepository.countInspectionsByInspector(InspectionStatus.IN_PROGRESS)
                 .forEach(row -> workloads.merge((Long) row[0], (Long) row[1], Long::sum));

@@ -2,6 +2,9 @@ package com.autoservice.reception.messaging;
 
 import com.autoservice.common.event.DomainEvent;
 import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
+import com.autoservice.common.event.repair.EstimateApprovedEvent;
+import com.autoservice.common.event.repair.RepairCompletedEvent;
+import com.autoservice.common.event.repair.RepairStartedEvent;
 import com.autoservice.common.messaging.KafkaTopics;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.reception.service.VisitService;
@@ -32,7 +35,14 @@ public class RepairEventsListener {
                     event.visitId(), record.topic(), record.partition(), record.offset());
             switch (event) {
                 case DiagnosisCompletedEvent completed -> processor.process(completed, record.topic(),
-                        () -> visitService.markInspected(completed.visitId(), completed.faultCount()));
+                        () -> visitService.onDiagnosisCompleted(completed.visitId(), completed.faultCount()));
+                case EstimateApprovedEvent decided -> processor.process(decided, record.topic(),
+                        () -> visitService.onEstimateDecided(decided.visitId(), decided.rejectedByClient(),
+                                decided.estimatedCompletion()));
+                case RepairStartedEvent started -> processor.process(started, record.topic(),
+                        () -> visitService.onRepairStarted(started.visitId(), started.estimatedCompletion()));
+                case RepairCompletedEvent repaired -> processor.process(repaired, record.topic(),
+                        () -> visitService.onRepairCompleted(repaired.visitId()));
                 default -> log.debug("Ignoring {}", event.getClass().getSimpleName());
             }
         } finally {

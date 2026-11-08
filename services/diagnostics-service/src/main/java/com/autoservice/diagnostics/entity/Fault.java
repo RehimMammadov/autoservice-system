@@ -2,6 +2,7 @@ package com.autoservice.diagnostics.entity;
 
 import com.autoservice.common.model.FaultPriority;
 import com.autoservice.common.model.Specialization;
+import com.autoservice.diagnostics.model.ApprovalStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -57,6 +58,13 @@ public class Fault {
     @Column(name = "labor_hours", nullable = false, precision = 5, scale = 2)
     private BigDecimal laborHours;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false, length = 20)
+    private ApprovalStatus approval = ApprovalStatus.PENDING;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mechanic_id", nullable = false)
     private Mechanic mechanic;
@@ -67,6 +75,19 @@ public class Fault {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public void decide(boolean approved, Instant at) {
+        approval = approved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+        decidedAt = at;
+    }
+
+    public boolean isApproved() {
+        return approval == ApprovalStatus.APPROVED;
+    }
+
+    public boolean isRejected() {
+        return approval == ApprovalStatus.REJECTED;
+    }
 
     @PrePersist
     void onCreate() {

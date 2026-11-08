@@ -18,6 +18,11 @@ public record InspectionResponse(
         Instant completedAt,
         int faultCount,
         BigDecimal totalLaborHours,
+        BigDecimal approvedLaborHours,
+        Instant approvedAt,
+        Instant repairStartedAt,
+        Instant estimatedCompletionAt,
+        Instant repairCompletedAt,
         List<FaultResponse> faults
 ) {
 }
