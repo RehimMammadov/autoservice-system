@@ -96,6 +96,39 @@ public class BillingDocument {
     @Column(length = 500)
     private String complaint;
 
+    @Column(name = "bay_name", length = 50)
+    private String bayName;
+
+    @Column(name = "arrived_at")
+    private Instant arrivedAt;
+
+    @Column(length = 100)
+    private String inspector;
+
+    @Column(name = "ready_by")
+    private Instant readyBy;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal subtotal = BigDecimal.ZERO;
+
+    @Column(name = "discount_percent", nullable = false, precision = 5, scale = 2)
+    private BigDecimal discountPercent = BigDecimal.ZERO;
+
+    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "warranty_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal warrantyAmount = BigDecimal.ZERO;
+
+    @Column(name = "prepayment_required", nullable = false, precision = 12, scale = 2)
+    private BigDecimal prepaymentRequired = BigDecimal.ZERO;
+
+    @Column(name = "prepaid_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal prepaidAmount = BigDecimal.ZERO;
+
+    @Column(name = "refund_due", nullable = false, precision = 12, scale = 2)
+    private BigDecimal refundDue = BigDecimal.ZERO;
+
     @Column(name = "labor_rate", nullable = false, precision = 10, scale = 2)
     private BigDecimal laborRate;
 

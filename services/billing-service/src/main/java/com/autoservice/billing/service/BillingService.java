@@ -36,6 +36,8 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class BillingService {
 
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
     private final BillingDocumentRepository documentRepository;
     private final PaymentRepository paymentRepository;
     private final ProcessedCommandRepository processedCommandRepository;
@@ -50,6 +52,9 @@ public class BillingService {
         }
         processedCommandRepository.save(new ProcessedCommand(command.commandId(), kind + "_COMMAND",
                 command.visitId()));
+        if (command.vehicle() == null || command.vehicle().plateNumber() == null) {
+            throw new IllegalArgumentException("Billing command " + command.commandId() + " has no vehicle plate");
+        }
 
         BillingDocument document = documentRepository.findForUpdate(command.visitId(), kind).orElse(null);
         if (document != null && document.hasPayments()) {
@@ -64,10 +69,32 @@ public class BillingService {
             document.setVisitId(command.visitId());
         }
         fill(document, kind, command);
+        if (kind == DocumentKind.INVOICE) {
+            applyPrepayment(document);
+        }
         documentRepository.save(document);
-        log.info("{} {} for visit {} ({}): labor {} h = {}, parts {}, total {} {}", kind, document.getNumber(),
-                document.getVisitId(), document.getPlateNumber(), document.getLaborHours(), document.getLaborTotal(),
-                document.getPartsTotal(), document.getTotal(), document.getCurrency());
+        log.info("{} {} for visit {} ({}): subtotal {}, discount {}% = {}, warranty covers {}, total {} {}{}", kind,
+                document.getNumber(), document.getVisitId(), document.getPlateNumber(), document.getSubtotal(),
+                document.getDiscountPercent(), document.getDiscountAmount(), document.getWarrantyAmount(),
+                document.getTotal(), document.getCurrency(),
+                document.getPrepaymentRequired().signum() > 0
+                        ? ", prepayment required " + document.getPrepaymentRequired() : "");
+    }
+
+    @Transactional
+    public BillingDocumentResponse prepay(Long visitId, PaymentRequest request) {
+        if (documentRepository.findByVisitIdAndKind(visitId, DocumentKind.INVOICE).isPresent()) {
+            throw new ConflictException("Final invoice for visit " + visitId + " is already issued, pay the invoice");
+        }
+        BillingDocument estimate = documentRepository.findForUpdate(visitId, DocumentKind.ESTIMATE)
+                .orElseThrow(() -> new NotFoundException("Estimate for visit " + visitId + " not found"));
+        BigDecimal amount = register(estimate, request);
+        estimate.setStatus(estimate.getPaidAmount().compareTo(estimate.getPrepaymentRequired()) >= 0
+                ? DocumentStatus.PREPAID : DocumentStatus.ISSUED);
+        log.info("Prepayment {} {} by {} for estimate {} (visit {}): prepaid {}, required {}, {}", amount,
+                estimate.getCurrency(), request.method(), estimate.getNumber(), visitId, estimate.getPaidAmount(),
+                estimate.getPrepaymentRequired(), estimate.getStatus());
+        return response(estimate);
     }
 
     @Transactional
@@ -78,26 +105,8 @@ public class BillingService {
         if (invoice.getStatus() == DocumentStatus.PAID) {
             throw new ConflictException("Invoice " + invoice.getNumber() + " is already paid");
         }
-        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
-        if (amount.compareTo(invoice.getAmountDue()) > 0) {
-            throw new BusinessRuleException("Payment " + amount + " exceeds the amount due " + invoice.getAmountDue()
-                    + " " + invoice.getCurrency());
-        }
-        Instant now = Instant.now();
-        Payment payment = new Payment();
-        payment.setDocument(invoice);
-        payment.setAmount(amount);
-        payment.setMethod(request.method());
-        payment.setPaidAt(now);
-        paymentRepository.save(payment);
-
-        invoice.setPaidAmount(invoice.getPaidAmount().add(amount));
-        if (invoice.getAmountDue().signum() == 0) {
-            invoice.setStatus(DocumentStatus.PAID);
-            invoice.setPaidAt(now);
-        } else {
-            invoice.setStatus(DocumentStatus.PARTIALLY_PAID);
-        }
+        BigDecimal amount = register(invoice, request);
+        refreshInvoiceStatus(invoice);
         log.info("Payment {} {} by {} for invoice {} (visit {}): paid {}, due {}, {}", amount, invoice.getCurrency(),
                 request.method(), invoice.getNumber(), invoice.getVisitId(), invoice.getPaidAmount(),
                 invoice.getAmountDue(), invoice.getStatus());
@@ -106,9 +115,20 @@ public class BillingService {
 
     @Transactional(readOnly = true)
     public BillingDocumentResponse findByVisit(Long visitId, DocumentKind kind) {
-        return documentRepository.findByVisitIdAndKind(visitId, kind)
-                .map(this::response)
+        return response(getByVisit(visitId, kind));
+    }
+
+    @Transactional(readOnly = true)
+    public BillingDocument getByVisit(Long visitId, DocumentKind kind) {
+        BillingDocument document = documentRepository.findByVisitIdAndKind(visitId, kind)
                 .orElseThrow(() -> new NotFoundException(label(kind) + " for visit " + visitId + " not found"));
+        document.getLines().size();
+        return document;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Payment> payments(BillingDocument document) {
+        return paymentRepository.findByDocumentIdOrderByPaidAtAsc(document.getId());
     }
 
     @Transactional(readOnly = true)
@@ -119,9 +139,51 @@ public class BillingService {
         return documents.stream().map(billingMapper::toSummary).toList();
     }
 
+    private BigDecimal register(BillingDocument document, PaymentRequest request) {
+        BigDecimal amount = money(request.amount());
+        if (amount.compareTo(document.getAmountDue()) > 0) {
+            throw new BusinessRuleException("Payment " + amount + " exceeds the amount due " + document.getAmountDue()
+                    + " " + document.getCurrency());
+        }
+        Payment payment = new Payment();
+        payment.setDocument(document);
+        payment.setAmount(amount);
+        payment.setMethod(request.method());
+        payment.setPaidAt(Instant.now());
+        paymentRepository.save(payment);
+        document.setPaidAmount(document.getPaidAmount().add(amount));
+        return amount;
+    }
+
+    private void applyPrepayment(BillingDocument invoice) {
+        BigDecimal prepaid = documentRepository.findByVisitIdAndKind(invoice.getVisitId(), DocumentKind.ESTIMATE)
+                .map(BillingDocument::getPaidAmount)
+                .orElse(BigDecimal.ZERO);
+        invoice.setPrepaidAmount(prepaid);
+        invoice.setPaidAmount(prepaid.min(invoice.getTotal()));
+        invoice.setRefundDue(prepaid.subtract(invoice.getTotal()).max(BigDecimal.ZERO));
+        refreshInvoiceStatus(invoice);
+        if (invoice.getRefundDue().signum() > 0) {
+            log.info("Prepayment {} exceeds invoice {} total {}: refund {} {} to the client", prepaid,
+                    invoice.getNumber(), invoice.getTotal(), invoice.getRefundDue(), invoice.getCurrency());
+        }
+    }
+
+    private void refreshInvoiceStatus(BillingDocument invoice) {
+        if (invoice.getAmountDue().signum() <= 0) {
+            invoice.setStatus(DocumentStatus.PAID);
+            invoice.setPaidAt(Instant.now());
+        } else {
+            invoice.setStatus(invoice.getPaidAmount().signum() > 0
+                    ? DocumentStatus.PARTIALLY_PAID : DocumentStatus.UNPAID);
+            invoice.setPaidAt(null);
+        }
+    }
+
     private void fill(BillingDocument document, DocumentKind kind, BillingDocumentCommand command) {
         BillingDocumentCommand.Customer customer = command.customer();
         BillingDocumentCommand.Vehicle vehicle = command.vehicle();
+        BillingDocumentCommand.VisitInfo visit = command.visit();
         document.setInspectionId(command.inspectionId());
         document.setStatus(kind == DocumentKind.ESTIMATE ? DocumentStatus.ISSUED : DocumentStatus.UNPAID);
         document.setClientId(customer.clientId());
@@ -138,6 +200,12 @@ public class BillingService {
         document.setEngineVolume(vehicle.engineVolume());
         document.setEnginePower(vehicle.enginePower());
         document.setComplaint(command.complaint());
+        if (visit != null) {
+            document.setBayName(visit.bayName());
+            document.setArrivedAt(visit.arrivedAt());
+            document.setInspector(visit.inspector());
+            document.setReadyBy(visit.readyBy());
+        }
         document.setLaborRate(properties.laborRate());
         document.setCurrency(properties.currency());
         document.setIssuedAt(Instant.now());
@@ -145,42 +213,87 @@ public class BillingService {
         List<BillingLine> lines = new ArrayList<>();
         BigDecimal laborHours = BigDecimal.ZERO;
         BigDecimal laborTotal = BigDecimal.ZERO;
+        BigDecimal warrantyTotal = BigDecimal.ZERO;
         for (BillingDocumentCommand.WorkItem work : command.works()) {
-            boolean charged = kind == DocumentKind.ESTIMATE
+            boolean selected = kind == DocumentKind.ESTIMATE
                     ? work.decision() != Decision.REJECTED
                     : work.decision() == Decision.APPROVED;
-            BigDecimal amount = charged ? money(work.laborHours().multiply(properties.laborRate())) : money(BigDecimal.ZERO);
+            BigDecimal value = money(work.laborHours().multiply(properties.laborRate()));
+            boolean charged = selected && !work.warranty();
             if (charged) {
                 laborHours = laborHours.add(work.laborHours());
-                laborTotal = laborTotal.add(amount);
+                laborTotal = laborTotal.add(value);
+            }
+            if (selected && work.warranty()) {
+                warrantyTotal = warrantyTotal.add(value);
             }
             lines.add(new BillingLine(LineType.WORK, "FAULT-" + work.faultId(), work.title(),
                     work.priority() + " · " + work.category() + " · " + work.mechanic(), work.laborHours(),
-                    properties.laborRate(), amount, charged, decisionNote(work.decision())));
+                    properties.laborRate(), charged ? value : money(BigDecimal.ZERO), charged,
+                    selected && work.warranty(),
+                    selected && work.warranty() ? "Warranty, visit #" + work.warrantyVisitId()
+                            : decisionNote(work.decision())));
         }
         BigDecimal partsTotal = BigDecimal.ZERO;
         for (BillingDocumentCommand.PartItem part : command.parts()) {
             boolean priced = part.unitPrice() != null;
-            BigDecimal amount = priced
+            BigDecimal value = priced
                     ? money(part.unitPrice().multiply(BigDecimal.valueOf(part.quantity())))
                     : money(BigDecimal.ZERO);
-            partsTotal = partsTotal.add(amount);
+            boolean charged = priced && !part.warranty();
+            if (charged) {
+                partsTotal = partsTotal.add(value);
+            }
+            if (part.warranty()) {
+                warrantyTotal = warrantyTotal.add(value);
+            }
+            String note = part.warranty() ? "Warranty, visit #" + part.warrantyVisitId()
+                    : priced ? part.stockStatus() : "Price unknown, not included";
             lines.add(new BillingLine(LineType.PART, part.partNumber(), part.partName(), null,
-                    BigDecimal.valueOf(part.quantity()), part.unitPrice(), amount, priced,
-                    priced ? part.stockStatus() : "Price unknown, not included"));
+                    BigDecimal.valueOf(part.quantity()), part.unitPrice(), charged ? value : money(BigDecimal.ZERO),
+                    charged, part.warranty(), note));
         }
+
+        BigDecimal subtotal = money(laborTotal.add(partsTotal));
+        BigDecimal discountPercent = loyaltyDiscount(customer);
+        BigDecimal discount = money(subtotal.multiply(discountPercent).divide(HUNDRED, 2, RoundingMode.HALF_UP));
         document.getLines().clear();
         document.getLines().addAll(lines);
         document.setLaborHours(laborHours);
         document.setLaborTotal(money(laborTotal));
         document.setPartsTotal(money(partsTotal));
-        document.setTotal(money(laborTotal.add(partsTotal)));
-        document.setPaidAmount(BigDecimal.ZERO);
+        document.setSubtotal(subtotal);
+        document.setDiscountPercent(discountPercent);
+        document.setDiscountAmount(discount);
+        document.setWarrantyAmount(money(warrantyTotal));
+        document.setTotal(subtotal.subtract(discount));
+        document.setPrepaymentRequired(kind == DocumentKind.ESTIMATE ? prepayment(partsTotal) : money(BigDecimal.ZERO));
+        document.setPrepaidAmount(money(BigDecimal.ZERO));
+        document.setRefundDue(money(BigDecimal.ZERO));
+        document.setPaidAmount(money(BigDecimal.ZERO));
         document.setPaidAt(null);
     }
 
+    private BigDecimal loyaltyDiscount(BillingDocumentCommand.Customer customer) {
+        BillingProperties.Loyalty loyalty = properties.loyalty();
+        if (customer.visitCount() == null || customer.visitCount() - 1 < loyalty.minPreviousVisits()) {
+            return money(BigDecimal.ZERO);
+        }
+        log.info("Client {} has {} previous visit(s): loyalty discount {}%", customer.name(),
+                customer.visitCount() - 1, loyalty.discountPercent());
+        return money(loyalty.discountPercent());
+    }
+
+    private BigDecimal prepayment(BigDecimal partsTotal) {
+        BillingProperties.Prepayment rule = properties.prepayment();
+        if (partsTotal.compareTo(rule.partsThreshold()) < 0) {
+            return money(BigDecimal.ZERO);
+        }
+        return money(partsTotal.multiply(rule.percent()).divide(HUNDRED, 2, RoundingMode.HALF_UP));
+    }
+
     private BillingDocumentResponse response(BillingDocument document) {
-        return billingMapper.toResponse(document, paymentRepository.findByDocumentIdOrderByPaidAtAsc(document.getId()));
+        return billingMapper.toResponse(document, payments(document));
     }
 
     private String decisionNote(Decision decision) {

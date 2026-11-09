@@ -29,16 +29,27 @@ spring:
     listener:
       simple:
         default-requeue-rejected: false
-        retry:
-          enabled: true
-          max-attempts: 3
-          initial-interval: 1000ms
-          multiplier: 2.0
 
 app:
   billing:
     labor-rate: 40.00
     currency: AZN
+    time-zone: Asia/Baku
+    company:
+      name: AutoService Baku
+      address: 25 Heydar Aliyev Ave, Baku, Azerbaijan
+      phone: "+994 12 555 00 00"
+    loyalty:
+      min-previous-visits: 5
+      discount-percent: 10.00
+    prepayment:
+      parts-threshold: 300.00
+      percent: 50.00
+    retry:
+      max-attempts: 3
+      initial-interval: 1s
+      multiplier: 2.0
+      max-interval: 10s
 
 management:
   endpoints:

@@ -17,14 +17,21 @@ public record BillingDocumentResponse(
         DocumentStatus status,
         Client client,
         Car car,
-        String complaint,
+        Visit visit,
         BigDecimal laborRate,
         BigDecimal laborHours,
         BigDecimal laborTotal,
         BigDecimal partsTotal,
+        BigDecimal subtotal,
+        BigDecimal discountPercent,
+        BigDecimal discountAmount,
+        BigDecimal warrantyAmount,
         BigDecimal total,
+        BigDecimal prepaymentRequired,
+        BigDecimal prepaidAmount,
         BigDecimal paidAmount,
         BigDecimal amountDue,
+        BigDecimal refundDue,
         String currency,
         Instant issuedAt,
         Instant paidAt,
@@ -37,5 +44,8 @@ public record BillingDocumentResponse(
 
     public record Car(String plateNumber, String vin, String model, Integer year, Integer mileage, FuelType fuelType,
                       BigDecimal engineVolume, Integer enginePower) {
+    }
+
+    public record Visit(String complaint, String bay, Instant arrivedAt, String inspector, Instant readyBy) {
     }
 }

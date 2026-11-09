@@ -17,16 +17,20 @@ public record BillingDocumentCommand(
         Long inspectionId,
         Customer customer,
         Vehicle vehicle,
+        VisitInfo visit,
         String complaint,
         List<WorkItem> works,
         List<PartItem> parts
 ) {
 
     public static BillingDocumentCommand of(String correlationId, Long visitId, Long inspectionId, Customer customer,
-                                            Vehicle vehicle, String complaint, List<WorkItem> works,
+                                            Vehicle vehicle, VisitInfo visit, String complaint, List<WorkItem> works,
                                             List<PartItem> parts) {
         return new BillingDocumentCommand(UUID.randomUUID(), correlationId, Instant.now(), visitId, inspectionId,
-                customer, vehicle, complaint, List.copyOf(works), List.copyOf(parts));
+                customer, vehicle, visit, complaint, List.copyOf(works), List.copyOf(parts));
+    }
+
+    public record VisitInfo(String bayName, Instant arrivedAt, String inspector, Instant readyBy) {
     }
 
     public record Customer(Long clientId, String name, String phone, String email, Long visitCount) {
@@ -37,10 +41,19 @@ public record BillingDocumentCommand(
     }
 
     public record WorkItem(Long faultId, String title, Specialization category, FaultPriority priority,
-                           String mechanic, BigDecimal laborHours, Decision decision) {
+                           String mechanic, BigDecimal laborHours, Decision decision, Long warrantyVisitId) {
+
+        public boolean warranty() {
+            return warrantyVisitId != null;
+        }
     }
 
-    public record PartItem(String partNumber, String partName, int quantity, BigDecimal unitPrice, String stockStatus) {
+    public record PartItem(String partNumber, String partName, int quantity, BigDecimal unitPrice, String stockStatus,
+                           Long warrantyVisitId) {
+
+        public boolean warranty() {
+            return warrantyVisitId != null;
+        }
     }
 
     public enum Decision {

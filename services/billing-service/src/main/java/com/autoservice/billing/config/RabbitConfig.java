@@ -1,7 +1,9 @@
 package com.autoservice.billing.config;
 
+import com.autoservice.billing.messaging.DeadLetterRecoverer;
 import com.autoservice.common.messaging.RabbitQueues;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.aopalliance.aop.Advice;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarable;
 import org.springframework.amqp.core.Declarables;
@@ -9,18 +11,25 @@ import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.amqp.SimpleRabbitListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
 public class RabbitConfig {
 
-    private static final List<String> BILLING_QUEUES =
+    public static final List<String> BILLING_QUEUES =
             List.of(RabbitQueues.BILLING_ESTIMATE, RabbitQueues.BILLING_INVOICE);
 
     @Bean
@@ -46,5 +55,29 @@ public class RabbitConfig {
     @Bean
     public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
         return new Jackson2JsonMessageConverter(objectMapper);
+    }
+
+    @Bean
+    public Advice billingRetryAdvice(RabbitTemplate rabbitTemplate,
+                                     @Value("${app.billing.retry.max-attempts:3}") int maxAttempts,
+                                     @Value("${app.billing.retry.initial-interval:1s}") Duration initialInterval,
+                                     @Value("${app.billing.retry.multiplier:2.0}") double multiplier,
+                                     @Value("${app.billing.retry.max-interval:10s}") Duration maxInterval) {
+        return RetryInterceptorBuilder.stateless()
+                .maxAttempts(maxAttempts)
+                .backOffOptions(initialInterval.toMillis(), multiplier, maxInterval.toMillis())
+                .recoverer(new DeadLetterRecoverer(rabbitTemplate, maxAttempts))
+                .build();
+    }
+
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
+            SimpleRabbitListenerContainerFactoryConfigurer configurer, ConnectionFactory connectionFactory,
+            Advice billingRetryAdvice) {
+        SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+        configurer.configure(factory, connectionFactory);
+        factory.setAdviceChain(billingRetryAdvice);
+        factory.setDefaultRequeueRejected(false);
+        return factory;
     }
 }

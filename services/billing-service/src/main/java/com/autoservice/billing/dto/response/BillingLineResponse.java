@@ -14,6 +14,7 @@ public record BillingLineResponse(
         BigDecimal unitPrice,
         BigDecimal amount,
         boolean charged,
+        boolean warranty,
         String note
 ) {
 }
