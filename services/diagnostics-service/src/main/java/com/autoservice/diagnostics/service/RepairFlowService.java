@@ -18,6 +18,7 @@ import com.autoservice.diagnostics.exception.ConflictException;
 import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.InspectionMapper;
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.PartsStatus;
 import com.autoservice.diagnostics.repository.InspectionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,8 +69,11 @@ public class RepairFlowService {
         BigDecimal approvedHours = inspection.getApprovedLaborHours();
         Instant estimatedCompletion = approved.isEmpty() ? null : now.plus(laborDuration(approvedHours));
 
+        List<PartLine> approvedParts = parts(approved);
         inspection.setStatus(approved.isEmpty() ? InspectionStatus.REJECTED : InspectionStatus.APPROVED);
         inspection.setApprovedAt(now);
+        inspection.setPartsStatus(approved.isEmpty() ? null
+                : approvedParts.isEmpty() ? PartsStatus.NOT_REQUIRED : PartsStatus.PENDING);
         inspection.setEstimatedCompletionAt(estimatedCompletion);
         rejected.stream()
                 .filter(fault -> fault.getPriority() == FaultPriority.CRITICAL)
@@ -84,7 +88,7 @@ public class RepairFlowService {
                 inspection.getId(),
                 ids(approved),
                 ids(rejected),
-                parts(approved),
+                approvedParts,
                 parts(rejected),
                 approvedHours,
                 estimatedCompletion));
@@ -103,6 +107,11 @@ public class RepairFlowService {
 
     private void startRepair(Inspection inspection) {
         requireStatus(inspection, InspectionStatus.APPROVED, "start repair");
+        PartsStatus partsStatus = inspection.getPartsStatus();
+        if (partsStatus != null && !partsStatus.allowsRepair()) {
+            throw new ConflictException("Cannot start repair for visit " + inspection.getVisitId()
+                    + ": parts are " + partsStatus + ", repair needs them RESERVED");
+        }
         Instant now = Instant.now();
         Instant estimatedCompletion = now.plus(laborDuration(inspection.getApprovedLaborHours()));
         inspection.setStatus(InspectionStatus.IN_REPAIR);

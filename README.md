@@ -383,6 +383,7 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
 | `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
 | `PATCH` | `/diagnostics/visits/{id}/status` | Start / complete repair |
+| `GET` | `/diagnostics/visits/{id}/invoice/pdf` | Client invoice PDF: client, car, engine, works, parts, totals |
 | `GET` | `/diagnostics/mechanics?specialization=` | Mechanics and workload |
 | `POST` | `/diagnostics/mechanics` | Hire mechanic |
 | `PATCH` | `/diagnostics/mechanics/{id}/active` | Activate / deactivate mechanic |
@@ -393,7 +394,11 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `CRUD` | `/parts` | Spare parts |
+| `CRUD` | `/parts` | Spare parts with price, stock, reserved and available quantity |
+| `GET` | `/parts/number/{partNumber}` | Spare part by part number |
+| `PATCH` | `/parts/{id}/stock` | Delivery (+) or write-off (−) |
+| `GET` | `/parts/reservations?status=` | Reservations |
+| `GET` | `/parts/reservations/visit/{visitId}` | Reservation of a visit |
 | `GET` | `/parts/low-stock` | Parts below minimum level |
 | `GET` | `/parts/{id}/analogs` | Part analogs |
 | `CRUD` | `/parts/suppliers` | Suppliers |
@@ -459,12 +464,14 @@ docker compose up -d
 mvn clean install
 mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
+mvn -pl services/parts-service spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
 |---|---|---|
 | reception-service | http://localhost:8081/swagger-ui.html | http://localhost:8081/actuator/health |
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
+| parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
 
 ### Commit convention
 

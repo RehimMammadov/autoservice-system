@@ -52,4 +52,6 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     long countByStatusNotIn(Collection<VisitStatus> statuses);
 
     long countByStatus(VisitStatus status);
+
+    long countByClientIdAndStatusNot(Long clientId, VisitStatus status);
 }

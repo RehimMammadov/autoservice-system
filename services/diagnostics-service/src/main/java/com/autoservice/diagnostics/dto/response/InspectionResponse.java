@@ -1,6 +1,7 @@
 package com.autoservice.diagnostics.dto.response;
 
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.PartsStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,6 +21,7 @@ public record InspectionResponse(
         BigDecimal totalLaborHours,
         BigDecimal approvedLaborHours,
         Instant approvedAt,
+        PartsStatus partsStatus,
         Instant repairStartedAt,
         Instant estimatedCompletionAt,
         Instant repairCompletedAt,
