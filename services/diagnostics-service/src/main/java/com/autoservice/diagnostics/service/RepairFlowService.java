@@ -1,5 +1,9 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.command.ConsumePartsCommand;
+import com.autoservice.common.command.ReleasePartsCommand;
+import com.autoservice.common.command.ReleaseReason;
+import com.autoservice.common.command.ReservePartsCommand;
 import com.autoservice.common.event.parts.PartLine;
 import com.autoservice.common.event.repair.EstimateApprovedEvent;
 import com.autoservice.common.event.repair.RepairCompletedEvent;
@@ -18,6 +22,7 @@ import com.autoservice.diagnostics.exception.ConflictException;
 import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.InspectionMapper;
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.PartsStatus;
 import com.autoservice.diagnostics.repository.InspectionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +51,8 @@ public class RepairFlowService {
     private final InspectionRepository inspectionRepository;
     private final InspectionMapper inspectionMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final PartsStatusEvaluator partsStatusEvaluator;
+    private final BillingNotifier billingNotifier;
 
     @Transactional
     public InspectionResponse decide(Long visitId, ApprovalRequest request) {
@@ -68,9 +75,26 @@ public class RepairFlowService {
         BigDecimal approvedHours = inspection.getApprovedLaborHours();
         Instant estimatedCompletion = approved.isEmpty() ? null : now.plus(laborDuration(approvedHours));
 
+        List<PartLine> approvedParts = parts(approved);
+        List<PartLine> rejectedParts = parts(rejected);
+        boolean partsOnHold = inspection.getPartsStatus() != null
+                && inspection.getPartsStatus() != PartsStatus.NOT_REQUIRED;
         inspection.setStatus(approved.isEmpty() ? InspectionStatus.REJECTED : InspectionStatus.APPROVED);
         inspection.setApprovedAt(now);
         inspection.setEstimatedCompletionAt(estimatedCompletion);
+        if (partsOnHold && !rejectedParts.isEmpty()) {
+            eventPublisher.publishEvent(ReleasePartsCommand.of(correlationId(), visitId, rejectedParts,
+                    ReleaseReason.CLIENT_REJECTED));
+            log.info("Compensation for visit {}: rejected parts {} go back to stock", visitId,
+                    rejectedParts.stream().map(PartLine::partNumber).toList());
+        }
+        if (!partsOnHold && !approvedParts.isEmpty()) {
+            eventPublisher.publishEvent(ReservePartsCommand.of(correlationId(), visitId, inspection.getId(),
+                    approvedParts));
+        }
+        inspection.setPartsStatus(approved.isEmpty() ? null
+                : partsOnHold ? partsStatusEvaluator.evaluate(inspection)
+                : approvedParts.isEmpty() ? PartsStatus.NOT_REQUIRED : PartsStatus.PENDING);
         rejected.stream()
                 .filter(fault -> fault.getPriority() == FaultPriority.CRITICAL)
                 .forEach(fault -> log.warn("Client rejected CRITICAL fault {} \"{}\" for visit {}",
@@ -84,10 +108,11 @@ public class RepairFlowService {
                 inspection.getId(),
                 ids(approved),
                 ids(rejected),
-                parts(approved),
-                parts(rejected),
+                approvedParts,
+                rejectedParts,
                 approvedHours,
                 estimatedCompletion));
+        billingNotifier.sendEstimateIfReady(inspection);
         return inspectionMapper.toResponse(inspection);
     }
 
@@ -103,6 +128,11 @@ public class RepairFlowService {
 
     private void startRepair(Inspection inspection) {
         requireStatus(inspection, InspectionStatus.APPROVED, "start repair");
+        PartsStatus partsStatus = inspection.getPartsStatus();
+        if (partsStatus != null && !partsStatus.allowsRepair()) {
+            throw new ConflictException("Cannot start repair for visit " + inspection.getVisitId()
+                    + ": parts are " + partsStatus + ", repair needs them RESERVED");
+        }
         Instant now = Instant.now();
         Instant estimatedCompletion = now.plus(laborDuration(inspection.getApprovedLaborHours()));
         inspection.setStatus(InspectionStatus.IN_REPAIR);
@@ -119,6 +149,10 @@ public class RepairFlowService {
         inspection.setStatus(InspectionStatus.REPAIRED);
         inspection.setRepairCompletedAt(Instant.now());
         log.info("Repair completed for visit {} ({})", inspection.getVisitId(), inspection.getPlateNumber());
+        if (inspection.getPartsStatus() == PartsStatus.RESERVED) {
+            eventPublisher.publishEvent(ConsumePartsCommand.of(correlationId(), inspection.getVisitId()));
+        }
+        billingNotifier.sendInvoice(inspection);
         eventPublisher.publishEvent(RepairCompletedEvent.of(
                 correlationId(), inspection.getVisitId(), inspection.getInspector().getId()));
     }

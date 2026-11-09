@@ -11,10 +11,13 @@ public record PartsReservedEvent(
         String correlationId,
         Instant occurredAt,
         Long visitId,
-        List<PartLine> parts
+        Long reservationId,
+        List<PricedPartLine> parts
 ) implements DomainEvent {
 
-    public static PartsReservedEvent of(String correlationId, Long visitId, List<PartLine> parts) {
-        return new PartsReservedEvent(UUID.randomUUID(), correlationId, Instant.now(), visitId, List.copyOf(parts));
+    public static PartsReservedEvent of(String correlationId, Long visitId, Long reservationId,
+                                        List<PricedPartLine> parts) {
+        return new PartsReservedEvent(UUID.randomUUID(), correlationId, Instant.now(), visitId, reservationId,
+                List.copyOf(parts));
     }
 }

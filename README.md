@@ -213,18 +213,19 @@ flowchart TB
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
-| `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
-| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsArrived` | parts | diagnostics, reception |
+| `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, billing |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
 
 | Queue | From → To | Purpose |
 |---|---|---|
-| `parts.reserve.queue` | diagnostics → parts | Reserve parts after client approval |
-| `parts.release.queue` | diagnostics → parts | Release reserved parts on rejection |
-| `billing.estimate.queue` | diagnostics → billing | Preliminary estimate |
-| `billing.invoice.queue` | diagnostics → billing | Final invoice after `RepairCompleted` |
-| `supplier.order.queue` | parts → internal worker | Auto-reorder from supplier |
+| `parts.reserve.queue` | diagnostics → parts | Hold parts of every fault when the inspection is completed |
+| `parts.release.queue` | diagnostics → parts | Return rejected parts to stock (saga compensation) |
+| `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
+| `billing.estimate.queue` | diagnostics → billing | Preliminary estimate once part prices are known after the diagnosis |
+| `billing.invoice.queue` | diagnostics → billing | Final invoice for approved works and used parts after the repair |
+| `supplier.order.queue` | parts → internal worker | Auto-reorder when available stock drops below the minimum or a repair waits for a part: cheapest supplier for restocking, fastest one when a car is waiting |
 
 > Every queue has a dead-letter queue `*.dlq` and **3 retry attempts with exponential backoff**.
 
@@ -235,9 +236,9 @@ flowchart TB
 | Pattern | Where | How |
 |---|---|---|
 | 🗄 **Database per service** | All services | 4 separate PostgreSQL databases, no shared tables |
-| 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Approval → reservation → `WAITING_PARTS` if missing; rejection → release parts (compensation) |
-| ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId` |
-| ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff, then `*.dlq` |
+| 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Diagnosis → parts on hold → approval: rejected parts released (compensation), approved stay reserved or `WAITING_PARTS` → repair → parts written off |
+| ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId`; parts commands deduplicated in `processed_commands` by `commandId` |
+| ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff (1s → 2s), then `*.dlq` with `x-exception-message`, `x-original-queue`, `x-failed-at`; billing exposes the DLQ and a replay endpoint |
 | 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
 | 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
 
@@ -252,20 +253,24 @@ sequenceDiagram
     participant P as parts
     participant K as Kafka
 
-    Client->>D: approve pads, reject discs
-    D->>K: EstimateApproved
-    D->>R: parts.reserve.queue (pads)
-    D->>R: parts.release.queue (discs)
-    R->>P: reserve pads
+    D->>R: parts.reserve.queue (pads + discs on hold)
+    R->>P: reserve pads and discs
     alt in stock
         P->>K: PartsReserved
-        K->>D: status IN_REPAIR
     else out of stock
         P->>K: PartsUnavailable
-        K->>D: status WAITING_PARTS
+        K->>D: parts MISSING, visit WAITING_PARTS
         P->>R: supplier.order.queue
     end
+    Client->>D: approve pads, reject discs
+    D->>K: EstimateApproved
+    D->>R: parts.release.queue (discs)
     R->>P: release discs (compensation)
+    P->>K: PartsReleased
+    D->>D: repair IN_REPAIR → REPAIRED
+    D->>R: parts.consume.queue
+    R->>P: write off pads from stock
+    P->>K: PartsConsumed
 ```
 
 ---
@@ -393,10 +398,18 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `CRUD` | `/parts` | Spare parts |
+| `CRUD` | `/parts` | Spare parts with price, stock, reserved and available quantity |
+| `GET` | `/parts/number/{partNumber}` | Spare part by part number |
+| `PATCH` | `/parts/{id}/stock` | Delivery (+) or write-off (−) |
+| `GET` | `/parts/reservations?status=` | Reservations |
+| `GET` | `/parts/reservations/visit/{visitId}` | Reservation of a visit |
 | `GET` | `/parts/low-stock` | Parts below minimum level |
-| `GET` | `/parts/{id}/analogs` | Part analogs |
-| `CRUD` | `/parts/suppliers` | Suppliers |
+| `GET` · `POST` · `DELETE` | `/parts/{id}/analogs[/{analogId}]` | Part analogs, linked in both directions |
+| `GET` · `PUT` · `DELETE` | `/parts/{id}/suppliers[/{supplierId}]` | Supplier offers for a part: price and delivery days |
+| `GET` · `POST` · `PUT` | `/parts/suppliers` | Suppliers |
+| `GET` · `POST` | `/parts/supplier-orders?status=` | Supplier orders, automatic and manual |
+| `POST` | `/parts/supplier-orders/{id}/deliver` | Delivery: stock grows, waiting repairs get their parts (`PartsArrived`) |
+| `POST` | `/parts/supplier-orders/{id}/cancel` | Cancel open order |
 </details>
 
 <details>
@@ -404,9 +417,15 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` | `/billing/estimates` | All estimates |
 | `GET` | `/billing/estimates/{visitId}` | Preliminary estimate |
-| `GET` | `/billing/invoices/{visitId}` | Final invoice |
-| `POST` | `/billing/invoices/{id}/pay` | Pay invoice |
+| `GET` | `/billing/invoices?status=` | Invoices: `UNPAID` · `PARTIALLY_PAID` · `PAID` |
+| `GET` | `/billing/invoices/{visitId}` | Final invoice with payments |
+| `POST` | `/billing/invoices/{id}/pay` | Full or partial payment: `CASH` · `CARD` · `TRANSFER` |
+| `POST` | `/billing/estimates/{visitId}/prepay` | Prepayment for expensive parts, carried over to the invoice |
+| `GET` | `/billing/estimates/{visitId}/pdf` · `/billing/invoices/{visitId}/pdf` | PDF: client, car, engine, works, parts, discount, warranty, payments |
+| `GET` | `/billing/dead-letters` | Failed billing commands per dead-letter queue |
+| `POST` | `/billing/dead-letters/{queue}/replay?limit=` | Move failed commands back to the work queue |
 | `GET` | `/billing/reports?from=&to=` | Reports |
 </details>
 
@@ -459,12 +478,16 @@ docker compose up -d
 mvn clean install
 mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
+mvn -pl services/parts-service spring-boot:run
+mvn -pl services/billing-service spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
 |---|---|---|
 | reception-service | http://localhost:8081/swagger-ui.html | http://localhost:8081/actuator/health |
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
+| parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
+| billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
 
 ### Commit convention
 

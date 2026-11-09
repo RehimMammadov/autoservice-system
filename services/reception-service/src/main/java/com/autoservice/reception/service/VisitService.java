@@ -71,15 +71,15 @@ public class VisitService {
         log.info("Car {} arrived: visit {} registered with status {}",
                 car.getPlateNumber(), saved.getId(), saved.getStatus());
 
+        long visitCount = visitRepository.countByClientIdAndStatusNot(client.getId(), VisitStatus.CANCELLED);
         eventPublisher.publishEvent(CarArrivedEvent.of(
                 correlationId(),
                 saved.getId(),
-                client.getId(),
-                car.getPlateNumber(),
-                car.getVin(),
-                car.getBrand(),
-                car.getModel(),
-                saved.getMileage(),
+                new CarArrivedEvent.ClientInfo(client.getId(), client.getFullName(), client.getPhone(),
+                        client.getEmail(), visitCount),
+                new CarArrivedEvent.CarInfo(car.getPlateNumber(), car.getVin(), car.getBrand(), car.getModel(),
+                        car.getManufactureYear(), saved.getMileage(), car.getFuelType(), car.getEngineVolume(),
+                        car.getEnginePower()),
                 saved.getComplaint()));
 
         bayAssignmentService.assignOnArrival(saved);
@@ -134,6 +134,12 @@ public class VisitService {
         VisitStatus target = faultCount == 0 ? VisitStatus.READY : VisitStatus.INSPECTED;
         moveByRepairEvent(visitId, AWAITING_DIAGNOSIS, target, null,
                 "inspected, " + faultCount + " fault(s) found");
+    }
+
+    @Transactional
+    public void onEstimateSent(Long visitId) {
+        moveByRepairEvent(visitId, EnumSet.of(VisitStatus.INSPECTED), VisitStatus.WAITING_APPROVAL, null,
+                "estimate sent to the client");
     }
 
     @Transactional

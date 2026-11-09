@@ -1,6 +1,7 @@
 package com.autoservice.diagnostics.entity;
 
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.PartsStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -66,8 +67,15 @@ public class Inspection {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "estimate_sent_at")
+    private Instant estimateSentAt;
+
     @Column(name = "approved_at")
     private Instant approvedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "parts_status", length = 20)
+    private PartsStatus partsStatus;
 
     @Column(name = "repair_started_at")
     private Instant repairStartedAt;

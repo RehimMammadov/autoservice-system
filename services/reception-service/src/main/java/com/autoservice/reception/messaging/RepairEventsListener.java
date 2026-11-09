@@ -3,6 +3,7 @@ package com.autoservice.reception.messaging;
 import com.autoservice.common.event.DomainEvent;
 import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
 import com.autoservice.common.event.repair.EstimateApprovedEvent;
+import com.autoservice.common.event.repair.EstimateSentEvent;
 import com.autoservice.common.event.repair.RepairCompletedEvent;
 import com.autoservice.common.event.repair.RepairStartedEvent;
 import com.autoservice.common.messaging.KafkaTopics;
@@ -36,6 +37,8 @@ public class RepairEventsListener {
             switch (event) {
                 case DiagnosisCompletedEvent completed -> processor.process(completed, record.topic(),
                         () -> visitService.onDiagnosisCompleted(completed.visitId(), completed.faultCount()));
+                case EstimateSentEvent sent -> processor.process(sent, record.topic(),
+                        () -> visitService.onEstimateSent(sent.visitId()));
                 case EstimateApprovedEvent decided -> processor.process(decided, record.topic(),
                         () -> visitService.onEstimateDecided(decided.visitId(), decided.rejectedByClient(),
                                 decided.estimatedCompletion()));

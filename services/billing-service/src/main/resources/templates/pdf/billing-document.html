@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${doc.title + ' ' + doc.number}">Invoice</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 16mm 14mm 18mm 14mm;
+            @bottom-center {
+                content: "Page " counter(page) " of " counter(pages);
+                font-family: Helvetica, sans-serif;
+                font-size: 8pt;
+                color: #8a8f98;
+            }
+        }
+        body { font-family: Helvetica, sans-serif; font-size: 9pt; color: #1f2430; }
+        .header { width: 100%; border-bottom: 2px solid #1f4e79; padding-bottom: 8px; margin-bottom: 12px; }
+        .header td { vertical-align: top; }
+        .company { font-size: 15pt; font-weight: bold; color: #1f4e79; }
+        .muted { color: #6b7280; }
+        .doc-title { font-size: 18pt; font-weight: bold; text-align: right; color: #1f4e79; }
+        .doc-meta { text-align: right; }
+        .badge { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 8pt; font-weight: bold;
+                 background: #fdecea; color: #b42318; }
+        .badge.paid { background: #e7f6ec; color: #1e7b3a; }
+        .cards { width: 100%; border-spacing: 6px 0; margin: 0 -6px 12px -6px; }
+        .card { vertical-align: top; border: 1px solid #d9dee7; border-radius: 4px; padding: 7px 9px; }
+        .card h3 { margin: 0 0 5px 0; font-size: 9pt; text-transform: uppercase; color: #1f4e79; letter-spacing: 0.5px; }
+        .kv { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .kv td { padding: 1.5px 0; vertical-align: top; }
+        .kv td.k { color: #6b7280; }
+        h2 { font-size: 11pt; color: #1f4e79; margin: 14px 0 6px 0; }
+        table.lines { width: 100%; border-collapse: collapse; }
+        table.lines th { background: #1f4e79; color: #ffffff; font-weight: bold; padding: 5px 4px; text-align: left; font-size: 8.5pt; }
+        table.lines td { padding: 4px; border-bottom: 1px solid #e5e8ee; vertical-align: top; }
+        table.lines tr.rejected td { color: #9aa1ab; text-decoration: line-through; }
+        table.lines tr.rejected td.note { text-decoration: none; color: #b42318; }
+        table.lines tr.warranty td.note { color: #1e7b3a; font-weight: bold; }
+        .small { font-size: 7.5pt; color: #6b7280; }
+        .num { text-align: right; white-space: nowrap; }
+        .empty { color: #6b7280; font-style: italic; padding: 6px 4px; }
+        .totals-wrap { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .totals-wrap td.spacer { width: 46%; }
+        .totals { width: 100%; border-collapse: collapse; }
+        .totals td { padding: 3px 4px; }
+        .totals tr.grand td { border-top: 2px solid #1f4e79; font-size: 11pt; font-weight: bold; color: #1f4e79; }
+        .totals tr.highlight td { font-weight: bold; }
+        .totals tr.gap td { padding-top: 8px; }
+        .notes { margin-top: 14px; padding: 7px 9px; background: #f4f6f9; border-left: 3px solid #1f4e79; font-size: 8pt; }
+        .notes p { margin: 2px 0; }
+        .signatures { width: 100%; margin-top: 28px; }
+        .signatures td { width: 50%; padding-top: 22px; }
+        .line { border-top: 1px solid #1f2430; width: 70%; padding-top: 3px; font-size: 8pt; color: #6b7280; }
+    </style>
+</head>
+<body>
+
+<table class="header">
+    <tr>
+        <td>
+            <div class="company" th:text="${doc.company.name}">AutoService</div>
+            <div class="muted" th:text="${doc.company.address}">Address</div>
+            <div class="muted" th:text="${doc.company.phone}">Phone</div>
+        </td>
+        <td>
+            <div class="doc-title" th:text="${doc.title}">INVOICE</div>
+            <div class="doc-meta"><strong th:text="${doc.number}">INV-000001</strong></div>
+            <div class="doc-meta muted" th:text="${'Issued ' + doc.issuedAt}">Issued</div>
+            <div class="doc-meta"><span class="badge" th:classappend="${doc.paid} ? 'paid' : ''" th:text="${doc.status}">Unpaid</span></div>
+        </td>
+    </tr>
+</table>
+
+<table class="cards">
+    <tr>
+        <td class="card" style="width: 40%">
+            <h3>Client</h3>
+            <table class="kv">
+                <colgroup><col style="width: 24%"/><col/></colgroup>
+                <tr><td class="k">Name</td><td th:text="${doc.client.name}">-</td></tr>
+                <tr><td class="k">Phone</td><td th:text="${doc.client.phone}">-</td></tr>
+                <tr><td class="k">Email</td><td th:text="${doc.client.email}">-</td></tr>
+                <tr><td class="k">Visits</td><td th:text="${doc.client.visits}">-</td></tr>
+            </table>
+        </td>
+        <td class="card" style="width: 36%">
+            <h3>Car</h3>
+            <table class="kv">
+                <colgroup><col style="width: 30%"/><col/></colgroup>
+                <tr><td class="k">Plate</td><td><strong th:text="${doc.car.plateNumber}">-</strong></td></tr>
+                <tr><td class="k">Car</td><td th:text="${doc.car.model}">-</td></tr>
+                <tr><td class="k">VIN</td><td th:text="${doc.car.vin}">-</td></tr>
+                <tr><td class="k">Year</td><td th:text="${doc.car.year}">-</td></tr>
+                <tr><td class="k">Mileage</td><td th:text="${doc.car.mileage}">-</td></tr>
+            </table>
+        </td>
+        <td class="card" style="width: 24%">
+            <h3>Engine</h3>
+            <table class="kv">
+                <colgroup><col style="width: 42%"/><col/></colgroup>
+                <tr><td class="k">Fuel</td><td th:text="${doc.car.fuelType}">-</td></tr>
+                <tr><td class="k">Volume</td><td th:text="${doc.car.engineVolume}">-</td></tr>
+                <tr><td class="k">Power</td><td th:text="${doc.car.enginePower}">-</td></tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<table class="cards">
+    <tr>
+        <td class="card">
+            <h3>Visit</h3>
+            <table class="kv">
+                <colgroup>
+                    <col style="width: 11%"/><col style="width: 22%"/>
+                    <col style="width: 11%"/><col style="width: 22%"/>
+                    <col style="width: 11%"/><col style="width: 23%"/>
+                </colgroup>
+                <tr>
+                    <td class="k">Visit</td><td th:text="${'#' + doc.visit.id}">-</td>
+                    <td class="k">Arrived</td><td th:text="${doc.visit.arrivedAt}">-</td>
+                    <td class="k">Bay</td><td th:text="${doc.visit.bay}">-</td>
+                </tr>
+                <tr>
+                    <td class="k">Complaint</td><td colspan="3" th:text="${doc.visit.complaint}">-</td>
+                    <td class="k">Inspector</td><td th:text="${doc.visit.inspector}">-</td>
+                </tr>
+                <tr>
+                    <td class="k"></td><td colspan="3"></td>
+                    <td class="k">Ready by</td><td th:text="${doc.visit.readyBy}">-</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<h2>Works</h2>
+<table class="lines">
+    <thead>
+    <tr>
+        <th style="width: 4%">#</th>
+        <th>Work</th>
+        <th class="num" style="width: 8%">Hours</th>
+        <th class="num" style="width: 9%">Rate</th>
+        <th class="num" style="width: 11%">Amount</th>
+        <th style="width: 20%">Decision</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="work : ${doc.works}"
+        th:classappend="${work.warranty} ? 'warranty' : (${work.charged} ? '' : 'rejected')">
+        <td th:text="${work.index}">1</td>
+        <td>
+            <div th:text="${work.description}">Work</div>
+            <div class="small" th:text="${work.details}">details</div>
+        </td>
+        <td class="num" th:text="${work.quantity}">0</td>
+        <td class="num" th:text="${work.unitPrice}">0</td>
+        <td class="num" th:text="${work.amount}">0</td>
+        <td class="note" th:text="${work.note}">-</td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(doc.works)}">
+        <td colspan="6" class="empty">No faults were found during the inspection.</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Parts</h2>
+<table class="lines">
+    <thead>
+    <tr>
+        <th style="width: 4%">#</th>
+        <th style="width: 16%">Part number</th>
+        <th>Name</th>
+        <th class="num" style="width: 7%">Qty</th>
+        <th class="num" style="width: 12%">Unit price</th>
+        <th class="num" style="width: 12%">Amount</th>
+        <th style="width: 18%">Status</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="part : ${doc.parts}"
+        th:classappend="${part.warranty} ? 'warranty' : (${part.charged} ? '' : 'rejected')">
+        <td th:text="${part.index}">1</td>
+        <td th:text="${part.reference}">-</td>
+        <td th:text="${part.description}">-</td>
+        <td class="num" th:text="${part.quantity}">1</td>
+        <td class="num" th:text="${part.unitPrice}">0</td>
+        <td class="num" th:text="${part.amount}">0</td>
+        <td class="note" th:text="${part.note}">-</td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(doc.parts)}">
+        <td colspan="7" class="empty">No parts were used.</td>
+    </tr>
+    </tbody>
+</table>
+
+<table class="totals-wrap">
+    <tr>
+        <td class="spacer"></td>
+        <td>
+            <table class="totals">
+                <tr th:each="row : ${doc.totals}">
+                    <td th:text="${row.label}">Label</td>
+                    <td class="num" th:text="${row.value}">0</td>
+                </tr>
+                <tr class="grand">
+                    <td th:text="${doc.grandTotal.label}">Total</td>
+                    <td class="num" th:text="${doc.grandTotal.value}">0</td>
+                </tr>
+                <tr th:each="row, state : ${doc.payment}"
+                    th:classappend="${(row.highlight ? 'highlight ' : '') + (state.first ? 'gap' : '')}">
+                    <td th:text="${row.label}">Paid</td>
+                    <td class="num" th:text="${row.value}">0</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<div class="notes" th:unless="${#lists.isEmpty(doc.notes)}">
+    <p th:each="note : ${doc.notes}" th:text="${note}">Note</p>
+</div>
+
+<table class="signatures">
+    <tr>
+        <td><div class="line">Cashier</div></td>
+        <td><div class="line">Client signature</div></td>
+    </tr>
+</table>
+
+</body>
+</html>
