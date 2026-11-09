@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -78,15 +79,21 @@ public class BillingNotifier {
         List<BillingDocumentCommand.WorkItem> works = inspection.getFaultsByPriority().stream()
                 .map(fault -> new BillingDocumentCommand.WorkItem(fault.getId(), fault.getTitle(),
                         fault.getCategory(), fault.getPriority(), fault.getMechanic().getFullName(),
-                        fault.getLaborHours(), decision(fault.getApproval())))
+                        fault.getLaborHours(), decision(fault.getApproval()), fault.getWarrantyVisitId()))
                 .toList();
         Map<String, String> names = partsFrom.stream()
                 .flatMap(fault -> fault.getParts().stream())
                 .collect(Collectors.toMap(part -> part.getPartNumber(), part -> part.getPartName(),
                         (first, second) -> first));
-        List<BillingDocumentCommand.PartItem> parts = partsStatusEvaluator.parts(partsFrom).stream()
-                .map(line -> part(line, prices.get(line.partNumber()), names.get(line.partNumber()), reservedLabel))
-                .toList();
+        List<BillingDocumentCommand.PartItem> parts = new ArrayList<>();
+        partsStatusEvaluator.parts(partsFrom.stream().filter(fault -> fault.getWarrantyVisitId() == null).toList())
+                .forEach(line -> parts.add(part(line, prices.get(line.partNumber()), names.get(line.partNumber()),
+                        reservedLabel, null)));
+        partsFrom.stream()
+                .filter(fault -> fault.getWarrantyVisitId() != null)
+                .forEach(fault -> partsStatusEvaluator.parts(List.of(fault)).forEach(line -> parts.add(
+                        part(line, prices.get(line.partNumber()), names.get(line.partNumber()), reservedLabel,
+                                fault.getWarrantyVisitId()))));
 
         return BillingDocumentCommand.of(
                 MDC.get(MessageHeaders.MDC_CORRELATION_ID),
@@ -108,15 +115,21 @@ public class BillingNotifier {
                         visit.map(ReceptionVisit::getFuelType).orElse(null),
                         visit.map(ReceptionVisit::getEngineVolume).orElse(null),
                         visit.map(ReceptionVisit::getEnginePower).orElse(null)),
+                new BillingDocumentCommand.VisitInfo(
+                        visit.map(ReceptionVisit::getBayName).orElse(null),
+                        visit.map(ReceptionVisit::getArrivedAt).orElse(inspection.getStartedAt()),
+                        inspection.getInspector().getFullName(),
+                        inspection.getEstimatedCompletionAt()),
                 inspection.getComplaint(),
                 works,
                 parts);
     }
 
-    private BillingDocumentCommand.PartItem part(PartLine line, VisitPart stock, String name, String reservedLabel) {
+    private BillingDocumentCommand.PartItem part(PartLine line, VisitPart stock, String name, String reservedLabel,
+                                                 Long warrantyVisitId) {
         if (stock == null) {
             return new BillingDocumentCommand.PartItem(line.partNumber(), name, line.quantity(), null,
-                    "Awaiting reservation");
+                    "Awaiting reservation", warrantyVisitId);
         }
         String status = switch (stock.getStatus()) {
             case RESERVED -> reservedLabel;
@@ -124,7 +137,7 @@ public class BillingNotifier {
             case CONSUMED -> "Used";
         };
         return new BillingDocumentCommand.PartItem(line.partNumber(), stock.getPartName(), line.quantity(),
-                stock.getUnitPrice(), status);
+                stock.getUnitPrice(), status, warrantyVisitId);
     }
 
     private BillingDocumentCommand.Decision decision(ApprovalStatus approval) {

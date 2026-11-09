@@ -1,4 +1,4 @@
-package com.autoservice.diagnostics.invoice;
+package com.autoservice.billing.pdf;
 
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.springframework.stereotype.Component;

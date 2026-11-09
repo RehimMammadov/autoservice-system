@@ -65,6 +65,9 @@ public class Fault {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    @Column(name = "warranty_visit_id")
+    private Long warrantyVisitId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mechanic_id", nullable = false)
     private Mechanic mechanic;

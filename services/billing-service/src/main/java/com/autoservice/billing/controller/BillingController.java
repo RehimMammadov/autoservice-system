@@ -4,11 +4,16 @@ import com.autoservice.billing.dto.request.PaymentRequest;
 import com.autoservice.billing.dto.response.BillingDocumentResponse;
 import com.autoservice.billing.model.DocumentKind;
 import com.autoservice.billing.model.DocumentStatus;
+import com.autoservice.billing.pdf.BillingPdfService;
 import com.autoservice.billing.service.BillingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,14 +23,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 
-@Tag(name = "Billing", description = "Cost estimates, final invoices and payments")
+@Tag(name = "Billing", description = "Cost estimates, final invoices, prepayments, payments and PDF documents")
 @RestController
 @RequestMapping("/api/billing")
 @RequiredArgsConstructor
 public class BillingController {
 
     private final BillingService billingService;
+    private final BillingPdfService billingPdfService;
 
     @Operation(summary = "Preliminary cost estimate of a visit")
     @GetMapping("/estimates/{visitId}")
@@ -37,6 +44,18 @@ public class BillingController {
     @GetMapping("/estimates")
     public List<BillingDocumentResponse> findEstimates() {
         return billingService.findAll(DocumentKind.ESTIMATE, null);
+    }
+
+    @Operation(summary = "Prepayment for expensive parts against the estimate of a visit")
+    @PostMapping("/estimates/{visitId}/prepay")
+    public BillingDocumentResponse prepay(@PathVariable Long visitId, @Valid @RequestBody PaymentRequest request) {
+        return billingService.prepay(visitId, request);
+    }
+
+    @Operation(summary = "Estimate of a visit as PDF")
+    @GetMapping(value = "/estimates/{visitId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> estimatePdf(@PathVariable Long visitId) {
+        return pdf(visitId, DocumentKind.ESTIMATE);
     }
 
     @Operation(summary = "Final invoice of a visit with payments")
@@ -55,5 +74,21 @@ public class BillingController {
     @PostMapping("/invoices/{invoiceId}/pay")
     public BillingDocumentResponse pay(@PathVariable Long invoiceId, @Valid @RequestBody PaymentRequest request) {
         return billingService.pay(invoiceId, request);
+    }
+
+    @Operation(summary = "Final invoice of a visit as PDF: client, car, engine, works, parts, discount, warranty, payments")
+    @GetMapping(value = "/invoices/{visitId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable Long visitId) {
+        return pdf(visitId, DocumentKind.INVOICE);
+    }
+
+    private ResponseEntity<byte[]> pdf(Long visitId, DocumentKind kind) {
+        byte[] pdf = billingPdfService.render(visitId, kind);
+        String filename = kind.name().toLowerCase(Locale.ROOT) + "-" + visitId + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(filename).build()
+                        .toString())
+                .body(pdf);
     }
 }

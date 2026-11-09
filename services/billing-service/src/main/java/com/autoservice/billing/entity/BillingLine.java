@@ -42,6 +42,9 @@ public class BillingLine {
     @Column(nullable = false)
     private boolean charged;
 
+    @Column(nullable = false)
+    private boolean warranty;
+
     @Column(length = 100)
     private String note;
 }

@@ -17,6 +17,7 @@ public record FaultResponse(
         BigDecimal laborHours,
         ApprovalStatus approval,
         Instant decidedAt,
+        Long warrantyVisitId,
         Long mechanicId,
         String mechanicName,
         List<FaultPartResponse> parts

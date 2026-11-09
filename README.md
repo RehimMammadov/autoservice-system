@@ -238,7 +238,7 @@ flowchart TB
 | 🗄 **Database per service** | All services | 4 separate PostgreSQL databases, no shared tables |
 | 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Diagnosis → parts on hold → approval: rejected parts released (compensation), approved stay reserved or `WAITING_PARTS` → repair → parts written off |
 | ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId`; parts commands deduplicated in `processed_commands` by `commandId` |
-| ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff, then `*.dlq` |
+| ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff (1s → 2s), then `*.dlq` with `x-exception-message`, `x-original-queue`, `x-failed-at`; billing exposes the DLQ and a replay endpoint |
 | 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
 | 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
 
@@ -388,7 +388,6 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
 | `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
 | `PATCH` | `/diagnostics/visits/{id}/status` | Start / complete repair |
-| `GET` | `/diagnostics/visits/{id}/invoice/pdf` | Client invoice PDF: client, car, engine, works, parts, totals |
 | `GET` | `/diagnostics/mechanics?specialization=` | Mechanics and workload |
 | `POST` | `/diagnostics/mechanics` | Hire mechanic |
 | `PATCH` | `/diagnostics/mechanics/{id}/active` | Activate / deactivate mechanic |
@@ -423,6 +422,10 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/billing/invoices?status=` | Invoices: `UNPAID` · `PARTIALLY_PAID` · `PAID` |
 | `GET` | `/billing/invoices/{visitId}` | Final invoice with payments |
 | `POST` | `/billing/invoices/{id}/pay` | Full or partial payment: `CASH` · `CARD` · `TRANSFER` |
+| `POST` | `/billing/estimates/{visitId}/prepay` | Prepayment for expensive parts, carried over to the invoice |
+| `GET` | `/billing/estimates/{visitId}/pdf` · `/billing/invoices/{visitId}/pdf` | PDF: client, car, engine, works, parts, discount, warranty, payments |
+| `GET` | `/billing/dead-letters` | Failed billing commands per dead-letter queue |
+| `POST` | `/billing/dead-letters/{queue}/replay?limit=` | Move failed commands back to the work queue |
 | `GET` | `/billing/reports?from=&to=` | Reports |
 </details>
 

@@ -44,14 +44,6 @@ spring:
     username: ${RABBITMQ_USER}
     password: ${RABBITMQ_PASSWORD}
 
-app:
-  invoice:
-    company-name: AutoService Baku
-    company-address: 25 Heydar Aliyev Ave, Baku, Azerbaijan
-    company-phone: "+994 12 555 00 00"
-    currency: AZN
-    labor-rate: 40.00
-
 management:
   endpoints:
     web:

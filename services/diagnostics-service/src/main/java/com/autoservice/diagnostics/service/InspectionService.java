@@ -30,6 +30,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -41,6 +42,8 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class InspectionService {
+
+    private static final int WARRANTY_DAYS = 30;
 
     private static final Set<InspectionStatus> HOLDS_PARTS_WITHOUT_REPAIR =
             EnumSet.of(InspectionStatus.COMPLETED, InspectionStatus.APPROVED);
@@ -148,6 +151,7 @@ public class InspectionService {
         fault.setPriority(request.priority());
         fault.setLaborHours(request.laborHours());
         fault.setMechanic(mechanic);
+        fault.setWarrantyVisitId(warrantyVisit(inspection, request).orElse(null));
         if (request.parts() != null) {
             request.parts().stream().map(faultMapper::toPart).forEach(fault.getParts()::add);
         }
@@ -157,7 +161,19 @@ public class InspectionService {
         log.info("Fault {} \"{}\" [{}] added to inspection {}, assigned to {} ({})",
                 fault.getId(), fault.getTitle(), fault.getPriority(), inspectionId,
                 mechanic.getFullName(), mechanic.getSpecialization());
+        if (fault.getWarrantyVisitId() != null) {
+            log.info("Fault \"{}\" on {} returned within {} days after visit {}: repair is covered by warranty",
+                    fault.getTitle(), inspection.getPlateNumber(), WARRANTY_DAYS, fault.getWarrantyVisitId());
+        }
         return faultMapper.toResponse(fault);
+    }
+
+    private Optional<Long> warrantyVisit(Inspection inspection, FaultRequest request) {
+        Instant since = Instant.now().minus(Duration.ofDays(WARRANTY_DAYS));
+        return faultRepository.findWarrantyVisits(inspection.getPlateNumber(), inspection.getId(),
+                        request.category(), request.title().trim(), since)
+                .stream()
+                .findFirst();
     }
 
     @Transactional
