@@ -28,7 +28,7 @@ public class CarService {
         String plate = normalize(request.plateNumber());
         String vin = normalize(request.vin());
         return carRepository.findByPlateNumber(plate)
-                .map(car -> updateExisting(car, vin, request.mileage(), owner))
+                .map(car -> updateExisting(car, vin, request, owner))
                 .orElseGet(() -> createNew(request, plate, vin, owner));
     }
 
@@ -39,15 +39,18 @@ public class CarService {
                 .orElseThrow(() -> new NotFoundException("Car with plate " + plate + " not found"));
     }
 
-    private Car updateExisting(Car car, String vin, int mileage, Client owner) {
+    private Car updateExisting(Car car, String vin, CarRequest request, Client owner) {
         if (!car.getVin().equals(vin)) {
             throw new ConflictException("Plate " + car.getPlateNumber() + " is registered with another VIN");
         }
-        if (mileage < car.getMileage()) {
+        if (request.mileage() < car.getMileage()) {
             throw new BusinessRuleException(
                     "Mileage cannot decrease: last recorded value is " + car.getMileage() + " km");
         }
-        car.setMileage(mileage);
+        car.setMileage(request.mileage());
+        car.setFuelType(request.fuelType());
+        car.setEngineVolume(request.engineVolume());
+        car.setEnginePower(request.enginePower());
         car.setOwner(owner);
         return car;
     }

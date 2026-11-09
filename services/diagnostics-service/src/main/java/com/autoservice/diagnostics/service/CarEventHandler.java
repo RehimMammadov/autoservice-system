@@ -26,13 +26,14 @@ public class CarEventHandler {
         if (receptionVisitRepository.existsById(event.visitId())) {
             return;
         }
-        receptionVisitRepository.save(new ReceptionVisit(
-                event.visitId(), event.plateNumber(), event.complaint(), event.occurredAt()));
+        receptionVisitRepository.save(ReceptionVisit.from(event));
         log.info("Visit {} ({}) registered for diagnostics: {}", event.visitId(), event.plateNumber(), event.complaint());
     }
 
     @Transactional
     public void onAssignedToBay(CarAssignedToBayEvent event) {
+        receptionVisitRepository.findById(event.visitId())
+                .ifPresent(visit -> visit.setBayName(event.bayName()));
         String complaint = receptionVisitRepository.findById(event.visitId())
                 .map(ReceptionVisit::getComplaint)
                 .orElse(UNKNOWN_COMPLAINT);
@@ -50,6 +51,8 @@ public class CarEventHandler {
 
     @Transactional
     public void onReleased(CarReleasedEvent event) {
+        receptionVisitRepository.findById(event.visitId())
+                .ifPresent(visit -> visit.setReleasedAt(event.occurredAt()));
         inspectionService.closeForVisit(event.visitId());
     }
 }

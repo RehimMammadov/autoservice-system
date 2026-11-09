@@ -1,5 +1,9 @@
 package com.autoservice.reception.dto.response;
 
+import com.autoservice.common.model.FuelType;
+
+import java.math.BigDecimal;
+
 public record CarResponse(
         Long id,
         String plateNumber,
@@ -8,6 +12,9 @@ public record CarResponse(
         String model,
         Integer manufactureYear,
         Integer mileage,
+        FuelType fuelType,
+        BigDecimal engineVolume,
+        Integer enginePower,
         Long ownerId,
         String ownerName
 ) {

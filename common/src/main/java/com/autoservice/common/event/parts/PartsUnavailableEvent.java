@@ -11,11 +11,14 @@ public record PartsUnavailableEvent(
         String correlationId,
         Instant occurredAt,
         Long visitId,
-        List<PartLine> missingParts
+        Long reservationId,
+        List<PricedPartLine> reservedParts,
+        List<PricedPartLine> missingParts
 ) implements DomainEvent {
 
-    public static PartsUnavailableEvent of(String correlationId, Long visitId, List<PartLine> missingParts) {
-        return new PartsUnavailableEvent(UUID.randomUUID(), correlationId, Instant.now(), visitId,
-                List.copyOf(missingParts));
+    public static PartsUnavailableEvent of(String correlationId, Long visitId, Long reservationId,
+                                           List<PricedPartLine> reservedParts, List<PricedPartLine> missingParts) {
+        return new PartsUnavailableEvent(UUID.randomUUID(), correlationId, Instant.now(), visitId, reservationId,
+                List.copyOf(reservedParts), List.copyOf(missingParts));
     }
 }
