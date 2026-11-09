@@ -73,3 +73,42 @@ export interface Invoice {
   currency: string;
   issuedAt: string;
 }
+
+export type BayStatus = 'FREE' | 'OCCUPIED' | 'OUT_OF_SERVICE';
+
+export interface Bay {
+  id: number;
+  name: string;
+  status: BayStatus;
+  visitId: number | null;
+  plateNumber: string | null;
+  occupiedSince: string | null;
+}
+
+export interface CarsCounter {
+  inService: number;
+  inBays: number;
+  waiting: number;
+  freeBays: number;
+  outOfServiceBays: number;
+  totalBays: number;
+  updatedAt: string;
+}
+
+export interface QueueEntry {
+  position: number;
+  visitId: number;
+  plateNumber: string;
+  brand: string;
+  model: string;
+  clientName: string;
+  complaint: string;
+  arrivedAt: string;
+  waitingMinutes: number;
+}
+
+export interface WaitingQueue {
+  size: number;
+  freeBays: number;
+  entries: QueueEntry[];
+}

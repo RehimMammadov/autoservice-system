@@ -1,18 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subject, debounceTime, distinctUntilChanged, map } from 'rxjs';
+import { EMPTY, Observable, Subject, debounceTime, distinctUntilChanged, map, skip } from 'rxjs';
 import { CarsInService, InspectionSummary, Invoice, SparePart, Visit, VisitStatus } from '../../core/api/models';
 import { Remote, remote } from '../../core/api/remote';
 import { Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
+import { LiveBoardService } from '../../core/live/live-board.service';
 import { NAV_ITEMS } from '../../core/navigation';
 import { StatusView, avatarColor, initials, statusView } from '../../core/ui/labels';
+import { LiveBoardComponent } from './live-board/live-board';
 
 interface PanelItem {
   id: number | string;
@@ -55,7 +57,14 @@ const VISIT_TABS: VisitTab[] = [
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [
+    DatePipe,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    LiveBoardComponent,
+  ],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -106,7 +115,7 @@ export class HomePage {
   });
 
   protected readonly visitsState = computed(() => this.carsInService().state);
-  private readonly visits = computed(() => {
+  protected readonly visits = computed(() => {
     const cars = this.carsInService();
     return cars.state === 'ready' ? cars.data.visits : [];
   });
@@ -132,6 +141,12 @@ export class HomePage {
         badge: statusView(visit.status),
       }));
   });
+
+  constructor() {
+    inject(LiveBoardService)
+      .counter$.pipe(skip(1), debounceTime(500), takeUntilDestroyed())
+      .subscribe(() => this.reload$.next());
+  }
 
   protected reload(): void {
     this.reload$.next();

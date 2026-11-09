@@ -1,0 +1,112 @@
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><mat-icon>map</mat-icon>Live bay map</h2>
+      <p class="card-description">
+        Pushed over WebSocket (STOMP) by reception-service whenever a car arrives, takes a bay or leaves.
+      </p>
+    </div>
+    <span class="connection" [class]="'connection ' + connection()" role="status">
+      <span class="dot"></span>
+      {{ connectionLabel() }}
+      @if (board(); as current) {
+        <small>· {{ current.counter.updatedAt | date: 'HH:mm:ss' }}</small>
+      }
+    </span>
+  </div>
+
+  @if (board(); as current) {
+    <div class="stats">
+      @for (stat of stats(); track stat.label) {
+        <div class="stat" [class]="'stat tone-' + stat.tone">
+          <span class="stat-icon"><mat-icon>{{ stat.icon }}</mat-icon></span>
+          <span class="stat-text">
+            <small>{{ stat.label }}</small>
+            <strong>
+              {{ stat.value }}
+              @if (stat.suffix) {
+                <span class="suffix">{{ stat.suffix }}</span>
+              }
+            </strong>
+          </span>
+        </div>
+      }
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="swatch occupied"></i>Occupied</span>
+          <span><i class="swatch free"></i>Free</span>
+          <span><i class="swatch out"></i>Out of service</span>
+        </div>
+        <div class="bays" #baysGrid [style.--per-row]="perRow()">
+          @for (tile of tiles(); track tile.key) {
+            <article
+              class="bay"
+              [class.occupied]="tile.bay.status === 'OCCUPIED'"
+              [class.free]="tile.bay.status === 'FREE'"
+              [class.out]="tile.bay.status === 'OUT_OF_SERVICE'"
+            >
+              <header>
+                <strong>{{ tile.bay.name }}</strong>
+                @if (tile.duration) {
+                  <small [matTooltip]="'Since ' + (tile.bay.occupiedSince | date: 'dd.MM HH:mm')">
+                    {{ tile.duration }}
+                  </small>
+                }
+              </header>
+              @switch (tile.bay.status) {
+                @case ('OCCUPIED') {
+                  <span class="plate">{{ tile.bay.plateNumber }}</span>
+                  @if (tile.car) {
+                    <span class="car">{{ tile.car }}</span>
+                  }
+                  @if (tile.badge; as badge) {
+                    <span [class]="'badge badge-' + badge.tone">{{ badge.label }}</span>
+                  }
+                }
+                @case ('FREE') {
+                  <span class="state"><mat-icon>check</mat-icon>Free</span>
+                }
+                @default {
+                  <span class="state"><mat-icon>block</mat-icon>Out of service</span>
+                }
+              }
+            </article>
+          }
+        </div>
+      </div>
+
+      <aside class="queue" aria-label="Waiting queue">
+        <h3>
+          Waiting queue
+          <span class="badge">{{ current.queue.size }}</span>
+        </h3>
+        @for (entry of current.queue.entries; track entry.visitId) {
+          <div class="queue-row">
+            <span class="position">{{ entry.position }}</span>
+            <span class="queue-text">
+              <strong>{{ entry.plateNumber }}</strong>
+              <small>{{ entry.brand }} {{ entry.model }} · {{ entry.clientName }}</small>
+            </span>
+            <span class="wait">{{ entry.waitingMinutes }} min</span>
+          </div>
+        } @empty {
+          <p class="muted empty-queue">
+            <mat-icon>check_circle</mat-icon>
+            No cars waiting, a free bay is assigned on arrival
+          </p>
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="loading">
+      @if (connection() === 'offline') {
+        <p class="muted">Live board is offline, reconnecting...</p>
+      } @else {
+        <mat-spinner diameter="32" />
+      }
+    </div>
+  }
+</section>

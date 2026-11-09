@@ -169,7 +169,7 @@ flowchart TB
     end
 
     UI -- REST --> GW
-    UI -. "WebSocket / STOMP" .-> REC
+    UI -. "WebSocket / STOMP" .-> GW
     GW --> REC & DIA & PAR & BIL
 
     REC <--> K
@@ -381,6 +381,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 - No or invalid token → `401` with `WWW-Authenticate: Bearer`; wrong role → `403`; both as ProblemDetail with the correlation ID.
 - The gateway removes `Authorization` and any client-sent `X-User-*` headers, then forwards `X-User-Name`, `X-User-Roles` and `X-Correlation-Id` to the service.
 - Service down → `503` ProblemDetail.
+- WebSocket `/ws` is routed to reception; the browser cannot send headers in the handshake, so only for `/ws` the token is accepted as `?access_token=` and removed before forwarding.
 - CORS allows `http://localhost:4200` (`CORS_ALLOWED_ORIGINS`).
 </details>
 
@@ -399,7 +400,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
 | `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
-| `WS` | `/ws` (STOMP) | Live updates: `/topic/bays`, `/topic/cars-in-service` |
+| `WS` | `/ws?access_token=` (STOMP, via gateway) | Live updates: `/topic/bays`, `/topic/cars-in-service`; snapshot on subscribe: `/app/bays`, `/app/cars-in-service` |
 | `POST` | `/reception/bookings` | Online booking |
 </details>
 
@@ -538,6 +539,7 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Guards | `authGuard` → `/login?returnUrl=`, `guestGuard` keeps signed-in users away from login, `roleGuard` → `/forbidden` |
 | Menu by role | `ADMIN` all sections; `MECHANIC` Diagnostics; `WAREHOUSE` Warehouse; `CASHIER` Reception, Billing |
 | Session expiry | Automatic sign-out when the JWT expires |
+| Live bay map | `@stomp/rx-stomp` over `/ws`: snapshot on subscribe + `/topic` pushes kept in `BehaviorSubject`s, `combineLatest` of bays, counters and waiting queue, auto reconnect, "Live / Offline" indicator; the dashboard tables reload on every push |
 | Tests | `npm test` (Vitest): auth service, guards, interceptors |
 
 ### Commit convention
