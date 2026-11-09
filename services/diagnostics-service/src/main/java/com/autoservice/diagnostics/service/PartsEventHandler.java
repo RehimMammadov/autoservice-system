@@ -1,11 +1,12 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.event.parts.PartsConsumedEvent;
+import com.autoservice.common.event.parts.PartsReleasedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
 import com.autoservice.common.event.parts.PartsUnavailableEvent;
 import com.autoservice.common.event.parts.PricedPartLine;
 import com.autoservice.diagnostics.entity.VisitPart;
 import com.autoservice.diagnostics.model.InspectionStatus;
-import com.autoservice.diagnostics.model.PartsStatus;
 import com.autoservice.diagnostics.model.VisitPartStatus;
 import com.autoservice.diagnostics.repository.InspectionRepository;
 import com.autoservice.diagnostics.repository.VisitPartRepository;
@@ -14,20 +15,26 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PartsEventHandler {
 
+    private static final Set<InspectionStatus> WAITING_FOR_PARTS =
+            EnumSet.of(InspectionStatus.COMPLETED, InspectionStatus.APPROVED);
+
     private final InspectionRepository inspectionRepository;
     private final VisitPartRepository visitPartRepository;
+    private final PartsStatusEvaluator partsStatusEvaluator;
 
     @Transactional
     public void onReserved(PartsReservedEvent event) {
         save(event.visitId(), event.parts(), VisitPartStatus.RESERVED);
-        updatePartsStatus(event.visitId(), PartsStatus.RESERVED);
+        refreshPartsStatus(event.visitId());
     }
 
     @Transactional
@@ -36,7 +43,33 @@ public class PartsEventHandler {
         save(event.visitId(), event.missingParts(), VisitPartStatus.MISSING);
         log.warn("Visit {} is waiting for parts: {}", event.visitId(),
                 event.missingParts().stream().map(PricedPartLine::partNumber).toList());
-        updatePartsStatus(event.visitId(), PartsStatus.MISSING);
+        refreshPartsStatus(event.visitId());
+    }
+
+    @Transactional
+    public void onReleased(PartsReleasedEvent event) {
+        for (PricedPartLine line : event.releasedParts()) {
+            visitPartRepository.findByVisitIdAndPartNumber(event.visitId(), line.partNumber()).ifPresent(part -> {
+                int left = part.getQuantity() - line.quantity();
+                if (left > 0) {
+                    part.setQuantity(left);
+                } else {
+                    visitPartRepository.delete(part);
+                }
+            });
+        }
+        log.info("Parts of visit {} released ({}): {}", event.visitId(), event.reason(),
+                event.releasedParts().stream().map(line -> line.partNumber() + " x" + line.quantity()).toList());
+        visitPartRepository.flush();
+        refreshPartsStatus(event.visitId());
+    }
+
+    @Transactional
+    public void onConsumed(PartsConsumedEvent event) {
+        visitPartRepository.findByVisitIdOrderByPartNumberAsc(event.visitId())
+                .forEach(part -> part.setStatus(VisitPartStatus.CONSUMED));
+        log.info("Parts of visit {} written off after repair: {}", event.visitId(),
+                event.consumedParts().stream().map(line -> line.partNumber() + " x" + line.quantity()).toList());
     }
 
     private void save(Long visitId, List<PricedPartLine> lines, VisitPartStatus status) {
@@ -51,15 +84,15 @@ public class PartsEventHandler {
             part.setStatus(status);
             visitPartRepository.save(part);
         }
+        visitPartRepository.flush();
     }
 
-    private void updatePartsStatus(Long visitId, PartsStatus partsStatus) {
+    private void refreshPartsStatus(Long visitId) {
         inspectionRepository.findForUpdateByVisitId(visitId)
-                .filter(inspection -> inspection.getStatus() == InspectionStatus.APPROVED)
+                .filter(inspection -> WAITING_FOR_PARTS.contains(inspection.getStatus()))
                 .ifPresentOrElse(inspection -> {
-                    inspection.setPartsStatus(partsStatus);
-                    log.info("Parts for visit {} are {}", visitId, partsStatus);
-                }, () -> log.info("Parts {} for visit {} recorded, inspection is not waiting for parts",
-                        partsStatus, visitId));
+                    inspection.setPartsStatus(partsStatusEvaluator.evaluate(inspection));
+                    log.info("Parts for visit {} are {}", visitId, inspection.getPartsStatus());
+                }, () -> log.info("Parts of visit {} recorded, inspection is not waiting for parts", visitId));
     }
 }

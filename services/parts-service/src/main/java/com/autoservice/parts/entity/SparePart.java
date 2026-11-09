@@ -62,6 +62,16 @@ public class SparePart {
         reservedQuantity += quantity;
     }
 
+    public void release(int quantity) {
+        reservedQuantity = Math.max(0, reservedQuantity - quantity);
+    }
+
+    public void consume(int quantity) {
+        int used = Math.min(quantity, reservedQuantity);
+        reservedQuantity -= used;
+        stockQuantity = Math.max(0, stockQuantity - quantity);
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

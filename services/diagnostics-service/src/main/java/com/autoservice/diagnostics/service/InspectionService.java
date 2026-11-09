@@ -1,5 +1,9 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.command.ReleasePartsCommand;
+import com.autoservice.common.command.ReleaseReason;
+import com.autoservice.common.command.ReservePartsCommand;
+import com.autoservice.common.event.parts.PartLine;
 import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.model.Specialization;
@@ -16,6 +20,7 @@ import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.FaultMapper;
 import com.autoservice.diagnostics.mapper.InspectionMapper;
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.PartsStatus;
 import com.autoservice.diagnostics.repository.FaultRepository;
 import com.autoservice.diagnostics.repository.InspectionRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +31,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -35,12 +42,16 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class InspectionService {
 
+    private static final Set<InspectionStatus> HOLDS_PARTS_WITHOUT_REPAIR =
+            EnumSet.of(InspectionStatus.COMPLETED, InspectionStatus.APPROVED);
+
     private final InspectionRepository inspectionRepository;
     private final FaultRepository faultRepository;
     private final MechanicService mechanicService;
     private final InspectionMapper inspectionMapper;
     private final FaultMapper faultMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final PartsStatusEvaluator partsStatusEvaluator;
 
     @Transactional
     public InspectionResponse create(CreateInspectionRequest request) {
@@ -86,9 +97,18 @@ public class InspectionService {
         inspectionRepository.findByVisitId(visitId)
                 .filter(inspection -> !inspection.getStatus().isFinished())
                 .ifPresentOrElse(inspection -> {
+                    if (HOLDS_PARTS_WITHOUT_REPAIR.contains(inspection.getStatus()) && holdsParts(inspection)) {
+                        eventPublisher.publishEvent(ReleasePartsCommand.all(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                                visitId, ReleaseReason.VISIT_CLOSED_WITHOUT_REPAIR));
+                        log.info("Car of visit {} leaves without repair, reserved parts go back to stock", visitId);
+                    }
                     inspection.setStatus(InspectionStatus.CLOSED);
                     log.info("Inspection {} closed: car of visit {} was released", inspection.getId(), visitId);
                 }, () -> log.info("Visit {} released, no open inspection to close", visitId));
+    }
+
+    private boolean holdsParts(Inspection inspection) {
+        return inspection.getPartsStatus() != null && inspection.getPartsStatus() != PartsStatus.NOT_REQUIRED;
     }
 
     @Transactional(readOnly = true)
@@ -167,6 +187,17 @@ public class InspectionService {
                 inspection.getInspector().getId(),
                 inspection.getFaultCount(),
                 inspection.getTotalLaborHours()));
+
+        List<PartLine> parts = partsStatusEvaluator.parts(inspection.getFaults());
+        if (parts.isEmpty()) {
+            inspection.setPartsStatus(PartsStatus.NOT_REQUIRED);
+        } else {
+            inspection.setPartsStatus(PartsStatus.PENDING);
+            eventPublisher.publishEvent(ReservePartsCommand.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                    inspection.getVisitId(), inspection.getId(), parts));
+            log.info("Parts for visit {} put on hold until the client decides: {}", inspection.getVisitId(),
+                    parts.stream().map(PartLine::partNumber).toList());
+        }
         return inspectionMapper.toResponse(inspection);
     }
 

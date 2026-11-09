@@ -214,14 +214,15 @@ flowchart TB
 |---|---|---|---|
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
 | `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
-| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsArrived` | parts | diagnostics, reception |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, billing |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
 
 | Queue | From → To | Purpose |
 |---|---|---|
-| `parts.reserve.queue` | diagnostics → parts | Reserve parts after client approval |
-| `parts.release.queue` | diagnostics → parts | Release reserved parts on rejection |
+| `parts.reserve.queue` | diagnostics → parts | Hold parts of every fault when the inspection is completed |
+| `parts.release.queue` | diagnostics → parts | Return rejected parts to stock (saga compensation) |
+| `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
 | `billing.estimate.queue` | diagnostics → billing | Preliminary estimate |
 | `billing.invoice.queue` | diagnostics → billing | Final invoice after `RepairCompleted` |
 | `supplier.order.queue` | parts → internal worker | Auto-reorder from supplier |
@@ -235,8 +236,8 @@ flowchart TB
 | Pattern | Where | How |
 |---|---|---|
 | 🗄 **Database per service** | All services | 4 separate PostgreSQL databases, no shared tables |
-| 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Approval → reservation → `WAITING_PARTS` if missing; rejection → release parts (compensation) |
-| ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId` |
+| 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Diagnosis → parts on hold → approval: rejected parts released (compensation), approved stay reserved or `WAITING_PARTS` → repair → parts written off |
+| ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId`; parts commands deduplicated in `processed_commands` by `commandId` |
 | ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff, then `*.dlq` |
 | 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
 | 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
@@ -252,20 +253,24 @@ sequenceDiagram
     participant P as parts
     participant K as Kafka
 
-    Client->>D: approve pads, reject discs
-    D->>K: EstimateApproved
-    D->>R: parts.reserve.queue (pads)
-    D->>R: parts.release.queue (discs)
-    R->>P: reserve pads
+    D->>R: parts.reserve.queue (pads + discs on hold)
+    R->>P: reserve pads and discs
     alt in stock
         P->>K: PartsReserved
-        K->>D: status IN_REPAIR
     else out of stock
         P->>K: PartsUnavailable
-        K->>D: status WAITING_PARTS
+        K->>D: parts MISSING, visit WAITING_PARTS
         P->>R: supplier.order.queue
     end
+    Client->>D: approve pads, reject discs
+    D->>K: EstimateApproved
+    D->>R: parts.release.queue (discs)
     R->>P: release discs (compensation)
+    P->>K: PartsReleased
+    D->>D: repair IN_REPAIR → REPAIRED
+    D->>R: parts.consume.queue
+    R->>P: write off pads from stock
+    P->>K: PartsConsumed
 ```
 
 ---

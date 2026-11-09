@@ -21,6 +21,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Entity
 @Table(name = "reservations")
@@ -59,6 +60,18 @@ public class Reservation {
 
     public List<ReservationLine> getMissingLines() {
         return lines.stream().filter(line -> !line.isReserved()).toList();
+    }
+
+    public Optional<ReservationLine> findLine(String partNumber) {
+        return lines.stream().filter(line -> line.getPartNumber().equals(partNumber)).findFirst();
+    }
+
+    public void refreshStatus() {
+        if (lines.isEmpty()) {
+            status = ReservationStatus.RELEASED;
+        } else {
+            status = getMissingLines().isEmpty() ? ReservationStatus.RESERVED : ReservationStatus.WAITING_PARTS;
+        }
     }
 
     @PrePersist

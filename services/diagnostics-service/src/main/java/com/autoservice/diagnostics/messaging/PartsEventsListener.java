@@ -1,6 +1,8 @@
 package com.autoservice.diagnostics.messaging;
 
 import com.autoservice.common.event.DomainEvent;
+import com.autoservice.common.event.parts.PartsConsumedEvent;
+import com.autoservice.common.event.parts.PartsReleasedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
 import com.autoservice.common.event.parts.PartsUnavailableEvent;
 import com.autoservice.common.messaging.KafkaTopics;
@@ -36,6 +38,10 @@ public class PartsEventsListener {
                         () -> handler.onReserved(reserved));
                 case PartsUnavailableEvent unavailable -> processor.process(unavailable, record.topic(),
                         () -> handler.onUnavailable(unavailable));
+                case PartsReleasedEvent released -> processor.process(released, record.topic(),
+                        () -> handler.onReleased(released));
+                case PartsConsumedEvent consumed -> processor.process(consumed, record.topic(),
+                        () -> handler.onConsumed(consumed));
                 default -> log.debug("Ignoring {}", event.getClass().getSimpleName());
             }
         } finally {

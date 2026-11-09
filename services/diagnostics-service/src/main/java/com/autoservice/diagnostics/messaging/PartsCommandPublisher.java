@@ -1,8 +1,8 @@
 package com.autoservice.diagnostics.messaging;
 
+import com.autoservice.common.command.ConsumePartsCommand;
+import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReservePartsCommand;
-import com.autoservice.common.event.parts.PartLine;
-import com.autoservice.common.event.repair.EstimateApprovedEvent;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.messaging.RabbitQueues;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.util.UUID;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -21,25 +23,38 @@ public class PartsCommandPublisher {
     private final RabbitTemplate rabbitTemplate;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onEstimateApproved(EstimateApprovedEvent event) {
-        if (event.approvedParts().isEmpty()) {
-            return;
-        }
-        ReservePartsCommand command = ReservePartsCommand.of(event.correlationId(), event.visitId(),
-                event.inspectionId(), event.approvedParts());
+    public void onReserve(ReservePartsCommand command) {
+        send(RabbitQueues.PARTS_RESERVE, command, command.commandId(), command.correlationId(), command.visitId(),
+                command.parts().size() + " line(s)");
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onRelease(ReleasePartsCommand command) {
+        send(RabbitQueues.PARTS_RELEASE, command, command.commandId(), command.correlationId(), command.visitId(),
+                command.reason() + ", " + (command.releaseAll() ? "all parts" : command.parts().size() + " line(s)"));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onConsume(ConsumePartsCommand command) {
+        send(RabbitQueues.PARTS_CONSUME, command, command.commandId(), command.correlationId(), command.visitId(),
+                "write-off after repair");
+    }
+
+    private void send(String queue, Object command, UUID commandId, String correlationId, Long visitId,
+                      String details) {
         try {
-            rabbitTemplate.convertAndSend(RabbitQueues.EXCHANGE, RabbitQueues.PARTS_RESERVE, command, message -> {
-                message.getMessageProperties().setMessageId(command.commandId().toString());
-                if (command.correlationId() != null) {
-                    message.getMessageProperties().setHeader(MessageHeaders.CORRELATION_ID, command.correlationId());
+            rabbitTemplate.convertAndSend(RabbitQueues.EXCHANGE, queue, command, message -> {
+                message.getMessageProperties().setMessageId(commandId.toString());
+                if (correlationId != null) {
+                    message.getMessageProperties().setHeader(MessageHeaders.CORRELATION_ID, correlationId);
                 }
                 return message;
             });
-            log.info("Sent reserve command {} for visit {} to {}: {}", command.commandId(), command.visitId(),
-                    RabbitQueues.PARTS_RESERVE, command.parts().stream().map(PartLine::partNumber).toList());
+            log.info("Sent {} {} for visit {} to {}: {}", command.getClass().getSimpleName(), commandId, visitId,
+                    queue, details);
         } catch (AmqpException ex) {
-            log.error("Failed to send reserve command for visit {} [correlationId={}]", event.visitId(),
-                    event.correlationId(), ex);
+            log.error("Failed to send {} for visit {} to {} [correlationId={}]", command.getClass().getSimpleName(),
+                    visitId, queue, correlationId, ex);
         }
     }
 }
