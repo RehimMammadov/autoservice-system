@@ -20,6 +20,12 @@ spring:
             - RemoveRequestHeader=Authorization
             - DedupeResponseHeader=X-Correlation-Id, RETAIN_FIRST
           routes:
+            - id: reception-live-board
+              uri: ${RECEPTION_URL:http://localhost:8081}
+              predicates:
+                - Path=/ws/**
+              filters:
+                - RemoveRequestParameter=access_token
             - id: reception-service
               uri: ${RECEPTION_URL:http://localhost:8081}
               predicates:

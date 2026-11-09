@@ -1,6 +1,7 @@
 package com.autoservice.gateway.config;
 
 import com.autoservice.common.messaging.MessageHeaders;
+import com.autoservice.gateway.security.BearerTokenConverter;
 import com.autoservice.gateway.security.Role;
 import com.autoservice.gateway.security.SecurityErrorHandler;
 import org.springframework.context.annotation.Bean;
@@ -55,6 +56,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .authenticationEntryPoint(errorHandler)
                         .accessDeniedHandler(errorHandler)
+                        .bearerTokenConverter(new BearerTokenConverter())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS).permitAll()
@@ -62,6 +64,8 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**").permitAll()
                         .pathMatchers("/actuator/**").hasRole(ADMIN.name())
+
+                        .pathMatchers(BearerTokenConverter.WEBSOCKET_PATH, BearerTokenConverter.WEBSOCKET_PATH + "/**").authenticated()
 
                         .pathMatchers(HttpMethod.POST, "/api/reception/visits/*/release").hasAnyRole(roles(ADMIN, CASHIER))
                         .pathMatchers(HttpMethod.GET, "/api/reception/**").authenticated()
