@@ -11,6 +11,9 @@ public record SparePartResponse(
         Integer stockQuantity,
         Integer reservedQuantity,
         int availableQuantity,
+        Integer minStockLevel,
+        Integer reorderQuantity,
+        boolean lowStock,
         Instant updatedAt
 ) {
 }

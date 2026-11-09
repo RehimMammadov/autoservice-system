@@ -21,7 +21,8 @@ import java.util.List;
 public class RabbitConfig {
 
     private static final List<String> PARTS_QUEUES =
-            List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME);
+            List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME,
+                    RabbitQueues.SUPPLIER_ORDER);
 
     @Bean
     public Declarables partsTopology() {

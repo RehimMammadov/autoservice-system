@@ -25,6 +25,24 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     boolean existsByVisitId(Long visitId);
 
+    @Query("""
+            select r.visitId from Reservation r join r.lines l
+            where r.status = com.autoservice.parts.model.ReservationStatus.WAITING_PARTS
+              and l.partNumber = :partNumber
+              and l.status = com.autoservice.parts.model.LineStatus.MISSING
+            group by r.visitId, r.createdAt
+            order by r.createdAt
+            """)
+    List<Long> findVisitsWaitingForPart(@Param("partNumber") String partNumber);
+
+    @Query("""
+            select coalesce(sum(l.quantity), 0) from Reservation r join r.lines l
+            where r.status = com.autoservice.parts.model.ReservationStatus.WAITING_PARTS
+              and l.partNumber = :partNumber
+              and l.status = com.autoservice.parts.model.LineStatus.MISSING
+            """)
+    long countMissingQuantity(@Param("partNumber") String partNumber);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reservation r where r.visitId = :visitId")
     Optional<Reservation> findForUpdateByVisitId(@Param("visitId") Long visitId);

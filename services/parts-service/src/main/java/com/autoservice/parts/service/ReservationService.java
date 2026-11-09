@@ -4,6 +4,8 @@ import com.autoservice.common.command.ConsumePartsCommand;
 import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReservePartsCommand;
 import com.autoservice.common.event.parts.PartLine;
+import com.autoservice.common.event.parts.PartsArrivedEvent;
+import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.event.parts.PartsConsumedEvent;
 import com.autoservice.common.event.parts.PartsReleasedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
@@ -23,6 +25,7 @@ import com.autoservice.parts.repository.ReservationRepository;
 import com.autoservice.parts.repository.SparePartRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +53,7 @@ public class ReservationService {
     private final ProcessedCommandRepository processedCommandRepository;
     private final ReservationMapper reservationMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final StockMonitor stockMonitor;
 
     @Transactional
     public void reserve(ReservePartsCommand command) {
@@ -71,6 +75,8 @@ public class ReservationService {
                 .add(reserveLine(partNumber, quantity, stock.get(partNumber))));
         reservation.refreshStatus();
         Reservation saved = reservationRepository.save(reservation);
+        reservationRepository.flush();
+        stockMonitor.check(stock.values());
 
         List<PricedPartLine> reserved = priced(saved.getReservedLines());
         List<PricedPartLine> missing = priced(saved.getMissingLines());
@@ -142,12 +148,42 @@ public class ReservationService {
                 .ifPresent(part -> part.consume(line.getQuantity())));
         reservation.getLines().removeIf(line -> !line.isReserved());
         reservation.setStatus(ReservationStatus.CONSUMED);
+        reservationRepository.flush();
+        stockMonitor.check(stock.values());
 
         List<PricedPartLine> consumed = priced(reservedLines);
         log.info("Reservation {} for visit {} consumed: {} line(s) written off from stock", reservation.getId(),
                 reservation.getVisitId(), consumed.size());
         eventPublisher.publishEvent(PartsConsumedEvent.of(command.correlationId(), reservation.getVisitId(),
                 reservation.getId(), consumed));
+    }
+
+    @Transactional
+    public void fulfillWaiting(SparePart part) {
+        for (Long visitId : reservationRepository.findVisitsWaitingForPart(part.getPartNumber())) {
+            Reservation reservation = reservationRepository.findForUpdateByVisitId(visitId).orElseThrow();
+            Optional<ReservationLine> missing = reservation.findLine(part.getPartNumber())
+                    .filter(line -> !line.isReserved());
+            if (missing.isEmpty()) {
+                continue;
+            }
+            ReservationLine line = missing.get();
+            if (!part.canReserve(line.getQuantity())) {
+                log.info("Arrived {} x{} is not enough for visit {} (needs {}), waiting for the next delivery",
+                        part.getPartNumber(), part.getAvailableQuantity(), visitId, line.getQuantity());
+                return;
+            }
+            part.reserve(line.getQuantity());
+            line.setStatus(LineStatus.RESERVED);
+            line.setPartName(part.getName());
+            line.setUnitPrice(part.getPrice());
+            reservation.refreshStatus();
+            boolean complete = reservation.getStatus() == ReservationStatus.RESERVED;
+            log.info("Arrived {} x{} reserved for waiting visit {}: reservation {} is now {}", part.getPartNumber(),
+                    line.getQuantity(), visitId, reservation.getId(), reservation.getStatus());
+            eventPublisher.publishEvent(PartsArrivedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID), visitId,
+                    reservation.getId(), List.of(line.toPricedLine()), complete));
+        }
     }
 
     @Transactional(readOnly = true)

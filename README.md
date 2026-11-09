@@ -225,7 +225,7 @@ flowchart TB
 | `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
 | `billing.estimate.queue` | diagnostics → billing | Preliminary estimate |
 | `billing.invoice.queue` | diagnostics → billing | Final invoice after `RepairCompleted` |
-| `supplier.order.queue` | parts → internal worker | Auto-reorder from supplier |
+| `supplier.order.queue` | parts → internal worker | Auto-reorder when available stock drops below the minimum or a repair waits for a part: cheapest supplier for restocking, fastest one when a car is waiting |
 
 > Every queue has a dead-letter queue `*.dlq` and **3 retry attempts with exponential backoff**.
 
@@ -405,8 +405,12 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/parts/reservations?status=` | Reservations |
 | `GET` | `/parts/reservations/visit/{visitId}` | Reservation of a visit |
 | `GET` | `/parts/low-stock` | Parts below minimum level |
-| `GET` | `/parts/{id}/analogs` | Part analogs |
-| `CRUD` | `/parts/suppliers` | Suppliers |
+| `GET` · `POST` · `DELETE` | `/parts/{id}/analogs[/{analogId}]` | Part analogs, linked in both directions |
+| `GET` · `PUT` · `DELETE` | `/parts/{id}/suppliers[/{supplierId}]` | Supplier offers for a part: price and delivery days |
+| `GET` · `POST` · `PUT` | `/parts/suppliers` | Suppliers |
+| `GET` · `POST` | `/parts/supplier-orders?status=` | Supplier orders, automatic and manual |
+| `POST` | `/parts/supplier-orders/{id}/deliver` | Delivery: stock grows, waiting repairs get their parts (`PartsArrived`) |
+| `POST` | `/parts/supplier-orders/{id}/cancel` | Cancel open order |
 </details>
 
 <details>
