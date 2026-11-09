@@ -2,8 +2,9 @@ package com.autoservice.parts.config;
 
 import com.autoservice.common.messaging.RabbitQueues;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarable;
+import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.Queue;
@@ -13,41 +14,33 @@ import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Configuration
 public class RabbitConfig {
 
-    @Bean
-    public DirectExchange autoserviceExchange() {
-        return ExchangeBuilder.directExchange(RabbitQueues.EXCHANGE).durable(true).build();
-    }
+    private static final List<String> PARTS_QUEUES =
+            List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME);
 
     @Bean
-    public DirectExchange deadLetterExchange() {
-        return ExchangeBuilder.directExchange(RabbitQueues.DLX).durable(true).build();
-    }
-
-    @Bean
-    public Queue partsReserveQueue() {
-        return QueueBuilder.durable(RabbitQueues.PARTS_RESERVE)
-                .deadLetterExchange(RabbitQueues.DLX)
-                .deadLetterRoutingKey(RabbitQueues.dlq(RabbitQueues.PARTS_RESERVE))
-                .build();
-    }
-
-    @Bean
-    public Queue partsReserveDeadLetterQueue() {
-        return QueueBuilder.durable(RabbitQueues.dlq(RabbitQueues.PARTS_RESERVE)).build();
-    }
-
-    @Bean
-    public Binding partsReserveBinding(Queue partsReserveQueue, DirectExchange autoserviceExchange) {
-        return BindingBuilder.bind(partsReserveQueue).to(autoserviceExchange).with(RabbitQueues.PARTS_RESERVE);
-    }
-
-    @Bean
-    public Binding partsReserveDeadLetterBinding(Queue partsReserveDeadLetterQueue, DirectExchange deadLetterExchange) {
-        return BindingBuilder.bind(partsReserveDeadLetterQueue).to(deadLetterExchange)
-                .with(RabbitQueues.dlq(RabbitQueues.PARTS_RESERVE));
+    public Declarables partsTopology() {
+        DirectExchange exchange = ExchangeBuilder.directExchange(RabbitQueues.EXCHANGE).durable(true).build();
+        DirectExchange deadLetterExchange = ExchangeBuilder.directExchange(RabbitQueues.DLX).durable(true).build();
+        List<Declarable> declarables = new ArrayList<>(List.of(exchange, deadLetterExchange));
+        for (String name : PARTS_QUEUES) {
+            String deadLetterName = RabbitQueues.dlq(name);
+            Queue queue = QueueBuilder.durable(name)
+                    .deadLetterExchange(RabbitQueues.DLX)
+                    .deadLetterRoutingKey(deadLetterName)
+                    .build();
+            Queue deadLetterQueue = QueueBuilder.durable(deadLetterName).build();
+            declarables.add(queue);
+            declarables.add(deadLetterQueue);
+            declarables.add(BindingBuilder.bind(queue).to(exchange).with(name));
+            declarables.add(BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange).with(deadLetterName));
+        }
+        return new Declarables(declarables);
     }
 
     @Bean
