@@ -1,5 +1,6 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.event.parts.PartsArrivedEvent;
 import com.autoservice.common.event.parts.PartsConsumedEvent;
 import com.autoservice.common.event.parts.PartsReleasedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
@@ -43,6 +44,15 @@ public class PartsEventHandler {
         save(event.visitId(), event.missingParts(), VisitPartStatus.MISSING);
         log.warn("Visit {} is waiting for parts: {}", event.visitId(),
                 event.missingParts().stream().map(PricedPartLine::partNumber).toList());
+        refreshPartsStatus(event.visitId());
+    }
+
+    @Transactional
+    public void onArrived(PartsArrivedEvent event) {
+        save(event.visitId(), event.parts(), VisitPartStatus.RESERVED);
+        log.info("Parts arrived from supplier for visit {}: {}{}", event.visitId(),
+                event.parts().stream().map(line -> line.partNumber() + " x" + line.quantity()).toList(),
+                event.fullyReserved() ? ", everything is reserved now" : ", still waiting for other parts");
         refreshPartsStatus(event.visitId());
     }
 

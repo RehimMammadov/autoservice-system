@@ -19,6 +19,16 @@ public interface SparePartRepository extends JpaRepository<SparePart, Long> {
 
     boolean existsByPartNumber(String partNumber);
 
+    @Query("""
+            select p from SparePart p
+            where p.stockQuantity - p.reservedQuantity < p.minStockLevel
+            order by (p.stockQuantity - p.reservedQuantity - p.minStockLevel), p.partNumber
+            """)
+    List<SparePart> findLowStock();
+
+    @Query("select p from SparePart p left join fetch p.analogs where p.id = :id")
+    Optional<SparePart> findWithAnalogsById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from SparePart p where p.partNumber in :partNumbers order by p.partNumber")
     List<SparePart> findForUpdateByPartNumbers(@Param("partNumbers") Collection<String> partNumbers);

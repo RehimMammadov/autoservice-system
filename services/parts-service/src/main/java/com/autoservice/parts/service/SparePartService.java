@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -24,10 +25,17 @@ public class SparePartService {
 
     private final SparePartRepository sparePartRepository;
     private final SparePartMapper sparePartMapper;
+    private final ReservationService reservationService;
+    private final StockMonitor stockMonitor;
 
     @Transactional(readOnly = true)
     public List<SparePartResponse> findAll() {
         return sparePartMapper.toResponses(sparePartRepository.findAllByOrderByPartNumberAsc());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SparePartResponse> findLowStock() {
+        return sparePartMapper.toResponses(sparePartRepository.findLowStock());
     }
 
     @Transactional(readOnly = true)
@@ -48,12 +56,14 @@ public class SparePartService {
         if (sparePartRepository.existsByPartNumber(partNumber)) {
             throw new ConflictException("Part " + partNumber + " already exists");
         }
-        SparePart part = sparePartMapper.toEntity(request);
+        SparePart part = new SparePart();
+        sparePartMapper.update(request, part);
         part.setPartNumber(partNumber);
         part.setName(request.name().trim());
         part = sparePartRepository.save(part);
-        log.info("Part {} \"{}\" added: price {}, stock {}", part.getPartNumber(), part.getName(),
-                part.getPrice(), part.getStockQuantity());
+        log.info("Part {} \"{}\" added: price {}, stock {}, min {}", part.getPartNumber(), part.getName(),
+                part.getPrice(), part.getStockQuantity(), part.getMinStockLevel());
+        stockMonitor.check(part);
         return sparePartMapper.toResponse(part);
     }
 
@@ -69,10 +79,13 @@ public class SparePartService {
                     + " cannot change while it is reserved");
         }
         requireStockCoversReservations(part, request.stockQuantity());
+        int previousStock = part.getStockQuantity();
         sparePartMapper.update(request, part);
         part.setPartNumber(partNumber);
         part.setName(request.name().trim());
-        log.info("Part {} updated: price {}, stock {}", part.getPartNumber(), part.getPrice(), part.getStockQuantity());
+        log.info("Part {} updated: price {}, stock {}, min {}", part.getPartNumber(), part.getPrice(),
+                part.getStockQuantity(), part.getMinStockLevel());
+        afterStockChange(part, part.getStockQuantity() - previousStock);
         return sparePartMapper.toResponse(part);
     }
 
@@ -87,6 +100,7 @@ public class SparePartService {
         part.setStockQuantity(newStock);
         log.info("Stock of {} changed by {}: now {} ({} reserved)", part.getPartNumber(), request.delta(),
                 newStock, part.getReservedQuantity());
+        afterStockChange(part, request.delta());
         return sparePartMapper.toResponse(part);
     }
 
@@ -96,8 +110,53 @@ public class SparePartService {
         if (part.getReservedQuantity() > 0) {
             throw new ConflictException("Part " + part.getPartNumber() + " is reserved and cannot be deleted");
         }
+        part.getAnalogs().forEach(analog -> analog.getAnalogs().remove(part));
+        part.getAnalogs().clear();
         sparePartRepository.delete(part);
         log.info("Part {} deleted", part.getPartNumber());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SparePartResponse> findAnalogs(Long id) {
+        SparePart part = sparePartRepository.findWithAnalogsById(id)
+                .orElseThrow(() -> new NotFoundException("Part " + id + " not found"));
+        return sparePartMapper.toResponses(part.getAnalogs().stream()
+                .sorted(Comparator.comparingInt(SparePart::getAvailableQuantity).reversed()
+                        .thenComparing(SparePart::getPartNumber))
+                .toList());
+    }
+
+    @Transactional
+    public List<SparePartResponse> addAnalog(Long id, Long analogId) {
+        if (id.equals(analogId)) {
+            throw new BusinessRuleException("A part cannot be an analog of itself");
+        }
+        SparePart part = get(id);
+        SparePart analog = get(analogId);
+        part.getAnalogs().add(analog);
+        analog.getAnalogs().add(part);
+        log.info("Parts {} and {} marked as analogs", part.getPartNumber(), analog.getPartNumber());
+        return sparePartMapper.toResponses(part.getAnalogs());
+    }
+
+    @Transactional
+    public void removeAnalog(Long id, Long analogId) {
+        SparePart part = get(id);
+        SparePart analog = get(analogId);
+        if (!part.getAnalogs().remove(analog)) {
+            throw new NotFoundException("Part " + analog.getPartNumber() + " is not an analog of "
+                    + part.getPartNumber());
+        }
+        analog.getAnalogs().remove(part);
+        log.info("Parts {} and {} are no longer analogs", part.getPartNumber(), analog.getPartNumber());
+    }
+
+    private void afterStockChange(SparePart part, int delta) {
+        if (delta > 0) {
+            reservationService.fulfillWaiting(part);
+        }
+        sparePartRepository.flush();
+        stockMonitor.check(part);
     }
 
     private void requireStockCoversReservations(SparePart part, int stock) {

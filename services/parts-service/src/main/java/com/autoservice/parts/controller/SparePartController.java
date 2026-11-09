@@ -2,8 +2,11 @@ package com.autoservice.parts.controller;
 
 import com.autoservice.parts.dto.request.SparePartRequest;
 import com.autoservice.parts.dto.request.StockChangeRequest;
+import com.autoservice.parts.dto.request.SupplierOfferRequest;
 import com.autoservice.parts.dto.response.SparePartResponse;
+import com.autoservice.parts.dto.response.SupplierOfferResponse;
 import com.autoservice.parts.service.SparePartService;
+import com.autoservice.parts.service.SupplierService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,18 +25,25 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Spare parts", description = "Warehouse catalog with prices and stock")
+@Tag(name = "Spare parts", description = "Warehouse catalog with prices, stock, minimum levels, analogs and supplier offers")
 @RestController
 @RequestMapping("/api/parts")
 @RequiredArgsConstructor
 public class SparePartController {
 
     private final SparePartService sparePartService;
+    private final SupplierService supplierService;
 
     @Operation(summary = "All spare parts with stock, reserved and available quantity")
     @GetMapping
     public List<SparePartResponse> findAll() {
         return sparePartService.findAll();
+    }
+
+    @Operation(summary = "Parts whose available quantity is below the minimum stock level")
+    @GetMapping("/low-stock")
+    public List<SparePartResponse> findLowStock() {
+        return sparePartService.findLowStock();
     }
 
     @Operation(summary = "Spare part by id")
@@ -72,5 +82,43 @@ public class SparePartController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         sparePartService.delete(id);
+    }
+
+    @Operation(summary = "Analogs of a part, most available first")
+    @GetMapping("/{id}/analogs")
+    public List<SparePartResponse> findAnalogs(@PathVariable Long id) {
+        return sparePartService.findAnalogs(id);
+    }
+
+    @Operation(summary = "Mark two parts as analogs of each other")
+    @PostMapping("/{id}/analogs/{analogId}")
+    public List<SparePartResponse> addAnalog(@PathVariable Long id, @PathVariable Long analogId) {
+        return sparePartService.addAnalog(id, analogId);
+    }
+
+    @Operation(summary = "Remove analog link in both directions")
+    @DeleteMapping("/{id}/analogs/{analogId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeAnalog(@PathVariable Long id, @PathVariable Long analogId) {
+        sparePartService.removeAnalog(id, analogId);
+    }
+
+    @Operation(summary = "Supplier offers for a part, cheapest first")
+    @GetMapping("/{id}/suppliers")
+    public List<SupplierOfferResponse> findOffers(@PathVariable Long id) {
+        return supplierService.findOffers(id);
+    }
+
+    @Operation(summary = "Add or update supplier offer for a part")
+    @PutMapping("/{id}/suppliers")
+    public SupplierOfferResponse saveOffer(@PathVariable Long id, @Valid @RequestBody SupplierOfferRequest request) {
+        return supplierService.saveOffer(id, request);
+    }
+
+    @Operation(summary = "Remove supplier offer for a part")
+    @DeleteMapping("/{id}/suppliers/{supplierId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteOffer(@PathVariable Long id, @PathVariable Long supplierId) {
+        supplierService.deleteOffer(id, supplierId);
     }
 }

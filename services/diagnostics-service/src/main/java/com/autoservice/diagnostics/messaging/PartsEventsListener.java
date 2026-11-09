@@ -1,6 +1,7 @@
 package com.autoservice.diagnostics.messaging;
 
 import com.autoservice.common.event.DomainEvent;
+import com.autoservice.common.event.parts.PartsArrivedEvent;
 import com.autoservice.common.event.parts.PartsConsumedEvent;
 import com.autoservice.common.event.parts.PartsReleasedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
@@ -38,6 +39,8 @@ public class PartsEventsListener {
                         () -> handler.onReserved(reserved));
                 case PartsUnavailableEvent unavailable -> processor.process(unavailable, record.topic(),
                         () -> handler.onUnavailable(unavailable));
+                case PartsArrivedEvent arrived -> processor.process(arrived, record.topic(),
+                        () -> handler.onArrived(arrived));
                 case PartsReleasedEvent released -> processor.process(released, record.topic(),
                         () -> handler.onReleased(released));
                 case PartsConsumedEvent consumed -> processor.process(consumed, record.topic(),
