@@ -1,0 +1,183 @@
+@use '@angular/material' as mat;
+
+:root {
+  --app-bg: #eef1f6;
+  --app-surface: #ffffff;
+  --app-surface-muted: #f7f8fa;
+  --app-border: #e8ebf0;
+  --app-text: #1f2430;
+  --app-text-muted: #6b7280;
+  --app-text-subtle: #9aa1ad;
+  --app-primary: #3aaef0;
+  --app-primary-hover: #2a9fe2;
+  --app-primary-soft: #e8f5fd;
+  --app-success: #16803c;
+  --app-success-soft: #dcf6e5;
+  --app-neutral: #6b7280;
+  --app-neutral-soft: #f0f1f3;
+  --app-danger: #d14343;
+  --app-danger-soft: #fdecec;
+  --app-radius: 12px;
+  --app-radius-sm: 8px;
+  --app-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+html {
+  height: 100%;
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: (
+        plain-family: 'Inter, system-ui, sans-serif',
+        brand-family: 'Inter, system-ui, sans-serif',
+      ),
+      density: -1,
+    )
+  );
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-primary),
+      filled-label-text-color: #ffffff,
+      filled-container-shape: var(--app-radius-sm),
+      outlined-container-shape: var(--app-radius-sm),
+      text-container-shape: var(--app-radius-sm),
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--app-radius-sm),
+      outlined-outline-color: var(--app-border),
+      outlined-focus-outline-color: var(--app-primary),
+    )
+  );
+  @include mat.sidenav-overrides(
+    (
+      container-shape: 0,
+      container-background-color: var(--app-surface),
+      content-background-color: var(--app-bg),
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-color: var(--app-surface),
+      container-shape: var(--app-radius),
+    )
+  );
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-shadow);
+  padding: 20px;
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+
+  mat-icon {
+    color: var(--app-text-muted);
+  }
+}
+
+.card-description {
+  margin: 6px 0 0 34px;
+  color: var(--app-text-muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--app-neutral-soft);
+  color: var(--app-neutral);
+}
+
+.badge-success {
+  background: var(--app-success-soft);
+  color: var(--app-success);
+}
+
+.badge-primary {
+  background: var(--app-primary-soft);
+  color: var(--app-primary-hover);
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--app-primary);
+}
+
+.muted {
+  color: var(--app-text-muted);
+}
+
+.snack-error {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--app-danger-soft),
+      supporting-text-color: var(--app-danger),
+      button-color: var(--app-danger),
+    )
+  );
+}
+
+.snack-success {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--app-success-soft),
+      supporting-text-color: var(--app-success),
+      button-color: var(--app-success),
+    )
+  );
+}

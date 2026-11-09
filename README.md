@@ -484,7 +484,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | JDK | 21 |
 | Maven | 3.9+ |
 | Docker Desktop | latest |
-| Node.js + Angular CLI | LTS |
+| Node.js | 22.22.3+ or 24.15+ (Angular 22) |
 | Minikube + kubectl + Helm | latest |
 
 
@@ -520,6 +520,25 @@ mvn -pl services/api-gateway spring-boot:run
 | parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
 | billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
 | api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
+
+### Run admin-ui
+
+```bash
+cd admin-ui
+npm ci
+npm start
+```
+
+Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `cashier` (passwords from `.env`). The dev server proxies `/api` to the gateway on `:8080`.
+
+| What | How |
+|---|---|
+| Login | `POST /api/auth/login`, session (token, user, expiry) kept in `localStorage`, shared between tabs |
+| HTTP interceptors | `Authorization: Bearer` + `X-Correlation-Id` on every `/api` call; `retry` for GET on network/5xx gateway errors; `401` → sign out, other errors → snackbar with the ProblemDetail message |
+| Guards | `authGuard` → `/login?returnUrl=`, `guestGuard` keeps signed-in users away from login, `roleGuard` → `/forbidden` |
+| Menu by role | `ADMIN` all sections; `MECHANIC` Diagnostics; `WAREHOUSE` Warehouse; `CASHIER` Reception, Billing |
+| Session expiry | Automatic sign-out when the JWT expires |
+| Tests | `npm test` (Vitest): auth service, guards, interceptors |
 
 ### Commit convention
 
