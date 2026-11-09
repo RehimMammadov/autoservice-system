@@ -21,6 +21,7 @@
     .nav-label,
     .nav-group,
     .profile-text,
+    .nav-chevron,
     .profile-chevron {
       display: none;
     }
@@ -157,6 +158,42 @@
   &.active {
     background: var(--app-primary);
     color: #ffffff;
+  }
+}
+
+.nav-chevron {
+  margin-left: auto;
+  transition: transform 0.15s ease;
+
+  &.open {
+    transform: rotate(90deg);
+  }
+}
+
+.nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 6px 22px;
+  padding-left: 12px;
+  border-left: 1px solid var(--app-border);
+}
+
+.nav-child {
+  padding: 7px 10px;
+  border-radius: var(--app-radius-sm);
+  color: var(--app-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--app-surface-muted);
+    color: var(--app-text);
+  }
+
+  &.active {
+    background: var(--app-primary-soft);
+    color: var(--app-primary-hover);
   }
 }
 

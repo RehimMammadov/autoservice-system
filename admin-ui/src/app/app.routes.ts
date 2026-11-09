@@ -38,24 +38,70 @@ export const routes: Routes = [
         data: { title: 'Dashboard' },
         loadComponent: () => import('./pages/home/home').then((m) => m.HomePage),
       },
-      section(
-        'reception',
-        ['ADMIN', 'CASHIER'],
-        'Reception',
-        'garage',
-        'Car arrivals, visits, service bays and the waiting queue',
-        '/api/reception/visits',
-        'Visits registered',
-      ),
-      section(
-        'diagnostics',
-        ['ADMIN', 'MECHANIC'],
-        'Diagnostics',
-        'build',
-        'Inspections, faults, client approval and repair status',
-        '/api/diagnostics/inspections',
-        'Inspections',
-      ),
+      {
+        path: 'reception',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'CASHIER'] satisfies Role[] },
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'visits' },
+          {
+            path: 'visits',
+            title: 'Visits | AutoService',
+            data: { title: 'Visits' },
+            loadComponent: () => import('./pages/reception/visits/visits').then((m) => m.VisitsPage),
+          },
+          {
+            path: 'new',
+            title: 'Register arrival | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Register arrival', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () => import('./pages/reception/arrival/arrival').then((m) => m.ArrivalPage),
+          },
+          {
+            path: 'cars',
+            title: 'Car history | AutoService',
+            data: { title: 'Car history' },
+            loadComponent: () =>
+              import('./pages/reception/car-history/car-history').then((m) => m.CarHistoryPage),
+          },
+          {
+            path: 'cars/:plate',
+            title: 'Car history | AutoService',
+            data: { title: 'Car history' },
+            loadComponent: () =>
+              import('./pages/reception/car-history/car-history').then((m) => m.CarHistoryPage),
+          },
+        ],
+      },
+      {
+        path: 'diagnostics',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'MECHANIC'] satisfies Role[] },
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'inspections' },
+          {
+            path: 'inspections',
+            title: 'Inspections | AutoService',
+            data: { title: 'Inspections' },
+            loadComponent: () =>
+              import('./pages/diagnostics/inspections/inspections').then((m) => m.InspectionsPage),
+          },
+          {
+            path: 'inspections/:id',
+            title: 'Inspection | AutoService',
+            data: { title: 'Inspection' },
+            loadComponent: () =>
+              import('./pages/diagnostics/inspection/inspection').then((m) => m.InspectionPage),
+          },
+          {
+            path: 'visits/:visitId',
+            title: 'Inspection | AutoService',
+            data: { title: 'Inspection' },
+            loadComponent: () =>
+              import('./pages/diagnostics/inspection/inspection').then((m) => m.InspectionPage),
+          },
+        ],
+      },
       section(
         'warehouse',
         ['ADMIN', 'WAREHOUSE'],

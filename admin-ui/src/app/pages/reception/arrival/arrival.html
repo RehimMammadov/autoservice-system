@@ -1,0 +1,169 @@
+<form class="card arrival" [formGroup]="form" (ngSubmit)="submit()">
+  @if (saving()) {
+    <mat-progress-bar mode="indeterminate" class="progress" />
+  }
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><mat-icon>add_circle</mat-icon>Register car arrival</h2>
+      <p class="card-description">
+        Start with the plate number: a returning car and its owner are filled in automatically.
+        The car gets a free bay or joins the waiting queue.
+      </p>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="notice notice-error" role="alert"><mat-icon>error</mat-icon>{{ message }}</p>
+  }
+
+  <h3 class="section-title"><mat-icon>directions_car</mat-icon>Car</h3>
+  <div class="form-grid" formGroupName="car">
+    <mat-form-field appearance="outline">
+      <mat-label>Plate number</mat-label>
+      <input matInput formControlName="plateNumber" autocomplete="off" class="upper" autofocus />
+      @if (plateHint(); as hint) {
+        <mat-hint>{{ hint }}</mat-hint>
+      }
+      @if (car.plateNumber.hasError('required')) {
+        <mat-error>Plate is required</mat-error>
+      } @else if (car.plateNumber.hasError('pattern')) {
+        <mat-error>4-12 letters, digits or dashes</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>VIN</mat-label>
+      <input matInput formControlName="vin" autocomplete="off" class="upper" maxlength="17" />
+      <mat-hint align="end">{{ car.vin.value.length }}/17</mat-hint>
+      @if (car.vin.hasError('pattern')) {
+        <mat-error>17 characters, without I, O, Q</mat-error>
+      } @else if (car.vin.hasError('required')) {
+        <mat-error>VIN is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Brand</mat-label>
+      <input matInput formControlName="brand" />
+      @if (car.brand.hasError('required')) {
+        <mat-error>Brand is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Model</mat-label>
+      <input matInput formControlName="model" />
+      @if (car.model.hasError('required')) {
+        <mat-error>Model is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Year</mat-label>
+      <input matInput type="number" formControlName="manufactureYear" />
+      @if (car.manufactureYear.invalid) {
+        <mat-error>1950 - 2100</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Mileage, km</mat-label>
+      <input matInput type="number" formControlName="mileage" />
+      @if (lastMileage() !== null) {
+        <mat-hint>Last recorded: {{ lastMileage() }} km</mat-hint>
+      }
+      @if (car.mileage.hasError('required')) {
+        <mat-error>Mileage is required</mat-error>
+      } @else if (car.mileage.hasError('min')) {
+        <mat-error>Cannot be lower than the last recorded value</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Fuel</mat-label>
+      <mat-select formControlName="fuelType">
+        @for (fuel of fuelTypes; track fuel) {
+          <mat-option [value]="fuel">{{ humanize(fuel) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Engine volume, L</mat-label>
+      <input matInput type="number" step="0.1" formControlName="engineVolume" />
+      @if (car.engineVolume.disabled) {
+        <mat-hint>Not used for electric cars</mat-hint>
+      }
+      @if (car.engineVolume.invalid) {
+        <mat-error>0.6 - 8.0 L</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Engine power, hp</mat-label>
+      <input matInput type="number" formControlName="enginePower" />
+      @if (car.enginePower.invalid) {
+        <mat-error>40 - 1500 hp</mat-error>
+      }
+    </mat-form-field>
+  </div>
+
+  @if (lookup(); as current) {
+    @if (current.state === 'known') {
+      <p class="notice" role="status">
+        <mat-icon>history</mat-icon>
+        <span>
+          Returning car: {{ current.history.totalVisits }} visit(s), owner {{ current.history.car.ownerName }}.
+          <a [routerLink]="['/reception/cars', current.history.car.plateNumber]">Open history</a>
+        </span>
+      </p>
+    }
+  }
+
+  <h3 class="section-title"><mat-icon>person</mat-icon>Client</h3>
+  <div class="form-grid" formGroupName="client">
+    <mat-form-field appearance="outline">
+      <mat-label>Full name</mat-label>
+      <input matInput formControlName="fullName" autocomplete="name" />
+      @if (client.fullName.hasError('required')) {
+        <mat-error>Name is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Phone</mat-label>
+      <input matInput formControlName="phone" autocomplete="tel" placeholder="+994501234567" />
+      @if (client.phone.hasError('pattern')) {
+        <mat-error>7-15 digits, optionally starting with +</mat-error>
+      } @else if (client.phone.hasError('required')) {
+        <mat-error>Phone is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Email (optional)</mat-label>
+      <input matInput formControlName="email" type="email" autocomplete="email" />
+      @if (client.email.hasError('email')) {
+        <mat-error>Invalid email</mat-error>
+      }
+    </mat-form-field>
+  </div>
+
+  <h3 class="section-title"><mat-icon>report</mat-icon>Complaint</h3>
+  <mat-form-field appearance="outline" class="full">
+    <mat-label>What does the client report?</mat-label>
+    <textarea matInput formControlName="complaint" rows="3" maxlength="500"></textarea>
+    <mat-hint align="end">{{ form.controls.complaint.value.length }}/500</mat-hint>
+    @if (form.controls.complaint.hasError('required')) {
+      <mat-error>Complaint is required</mat-error>
+    }
+  </mat-form-field>
+
+  <div class="form-actions">
+    <a mat-stroked-button routerLink="/reception/visits">Cancel</a>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      Register arrival
+      <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+    </button>
+  </div>
+</form>

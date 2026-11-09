@@ -1,6 +1,7 @@
 package com.autoservice.reception.service;
 
 import com.autoservice.reception.dto.request.CarRequest;
+import com.autoservice.reception.dto.response.CarResponse;
 import com.autoservice.reception.entity.Car;
 import com.autoservice.reception.entity.Client;
 import com.autoservice.reception.exception.BusinessRuleException;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Locale;
 
 @Slf4j
@@ -37,6 +39,17 @@ public class CarService {
         String plate = normalize(plateNumber);
         return carRepository.findByPlateNumber(plate)
                 .orElseThrow(() -> new NotFoundException("Car with plate " + plate + " not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CarResponse> searchByPlate(String query) {
+        String part = normalize(query);
+        if (part.isEmpty()) {
+            return List.of();
+        }
+        return carRepository.findTop10ByPlateNumberContainingOrderByPlateNumberAsc(part).stream()
+                .map(carMapper::toResponse)
+                .toList();
     }
 
     private Car updateExisting(Car car, String vin, CarRequest request, Client owner) {

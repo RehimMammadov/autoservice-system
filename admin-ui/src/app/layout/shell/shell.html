@@ -42,7 +42,26 @@
             >
               <mat-icon>{{ item.icon }}</mat-icon>
               <span class="nav-label">{{ item.label }}</span>
+              @if (item.children.length > 0) {
+                <mat-icon class="nav-chevron" [class.open]="page().section === item.path">
+                  chevron_right
+                </mat-icon>
+              }
             </a>
+            @if (item.children.length > 0 && page().section === item.path && (!collapsed() || handset())) {
+              <div class="nav-children">
+                @for (child of item.children; track child.path) {
+                  <a
+                    class="nav-child"
+                    [routerLink]="child.path"
+                    routerLinkActive="active"
+                    (click)="handset() && drawer.close()"
+                  >
+                    {{ child.label }}
+                  </a>
+                }
+              </div>
+            }
           }
         }
       </nav>
@@ -88,10 +107,15 @@
       <div class="heading">
         <h1>{{ page().title }}</h1>
         <nav class="breadcrumbs" aria-label="Breadcrumb">
-          <a routerLink="/home">AutoService</a>
-          @if (page().group; as group) {
-            <mat-icon>chevron_right</mat-icon>
-            <span>{{ group }}</span>
+          @for (crumb of page().crumbs; track crumb.label; let first = $first) {
+            @if (!first) {
+              <mat-icon>chevron_right</mat-icon>
+            }
+            @if (crumb.link) {
+              <a [routerLink]="crumb.link">{{ crumb.label }}</a>
+            } @else {
+              <span>{{ crumb.label }}</span>
+            }
           }
           @if (page().title) {
             <mat-icon>chevron_right</mat-icon>

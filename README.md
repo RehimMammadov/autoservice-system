@@ -396,6 +396,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay |
 | `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
+| `GET` | `/reception/cars?plate=` | Search cars by part of the plate, up to 10 |
 | `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
@@ -540,6 +541,8 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Menu by role | `ADMIN` all sections; `MECHANIC` Diagnostics; `WAREHOUSE` Warehouse; `CASHIER` Reception, Billing |
 | Session expiry | Automatic sign-out when the JWT expires |
 | Live bay map | `@stomp/rx-stomp` over `/ws`: snapshot on subscribe + `/topic` pushes kept in `BehaviorSubject`s, `combineLatest` of bays, counters and waiting queue, auto reconnect, "Live / Offline" indicator; the dashboard tables reload on every push |
+| Reception pages | Visits list with status tabs, live refresh, release / cancel (with reason) from the row menu; arrival form that finds a returning car by plate and fills the car and owner; car history with plate search (`debounceTime` + `distinctUntilChanged` + `switchMap` + autocomplete) |
+| Diagnostics pages | Inspections list by status; inspection page: record faults with parts from the catalog (warranty marked automatically), complete inspection, client approval per fault with the billing estimate, start and complete repair |
 | Tests | `npm test` (Vitest): auth service, guards, interceptors |
 
 ### Commit convention

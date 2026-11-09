@@ -5,6 +5,7 @@ export interface NavItem {
   label: string;
   icon: string;
   roles?: Role[];
+  children?: NavItem[];
 }
 
 export interface NavGroup {
@@ -20,8 +21,24 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Workshop',
     items: [
-      { path: '/reception', label: 'Reception', icon: 'garage', roles: ['ADMIN', 'CASHIER'] },
-      { path: '/diagnostics', label: 'Diagnostics', icon: 'build', roles: ['ADMIN', 'MECHANIC'] },
+      {
+        path: '/reception',
+        label: 'Reception',
+        icon: 'garage',
+        roles: ['ADMIN', 'CASHIER'],
+        children: [
+          { path: '/reception/visits', label: 'Visits', icon: 'list_alt' },
+          { path: '/reception/new', label: 'Register arrival', icon: 'add_circle', roles: ['ADMIN'] },
+          { path: '/reception/cars', label: 'Car history', icon: 'manage_search' },
+        ],
+      },
+      {
+        path: '/diagnostics',
+        label: 'Diagnostics',
+        icon: 'build',
+        roles: ['ADMIN', 'MECHANIC'],
+        children: [{ path: '/diagnostics/inspections', label: 'Inspections', icon: 'fact_check' }],
+      },
     ],
   },
   {
@@ -34,3 +51,20 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+
+export interface NavMatch {
+  group: NavGroup;
+  item: NavItem;
+}
+
+export function findNavMatch(url: string): NavMatch | null {
+  const path = url.split(/[?#]/)[0];
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      if (path === item.path || path.startsWith(item.path + '/')) {
+        return { group, item };
+      }
+    }
+  }
+  return null;
+}

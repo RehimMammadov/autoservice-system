@@ -1,0 +1,187 @@
+@switch (inspection().state) {
+  @case ('loading') {
+    <section class="card center"><mat-spinner diameter="32" /></section>
+  }
+  @case ('error') {
+    <section class="card center">
+      <mat-icon class="big muted">search_off</mat-icon>
+      <p class="muted">Inspection not found. It starts automatically when the car takes a bay.</p>
+      <a mat-stroked-button routerLink="/diagnostics/inspections">Back to inspections</a>
+    </section>
+  }
+  @default {
+    @if (current(); as item) {
+      <div class="page-stack">
+        <section class="card">
+          <div class="card-header">
+            <div class="head">
+              <span class="plate-badge">{{ item.plateNumber }}</span>
+              <div>
+                <h2>Inspection #{{ item.id }} · Visit #{{ item.visitId }}</h2>
+                <p class="muted complaint">"{{ item.complaint }}"</p>
+              </div>
+            </div>
+            <div class="head-badges">
+              <span [class]="'badge badge-' + status(item.status).tone">{{ status(item.status).label }}</span>
+              @if (item.partsStatus) {
+                <span [class]="'badge badge-' + status(item.partsStatus).tone">
+                  Parts: {{ humanize(item.partsStatus) }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Inspector</dt><dd>{{ item.inspectorName }}</dd></div>
+            <div><dt>Started</dt><dd>{{ item.startedAt | date: 'dd.MM.yyyy HH:mm' }}</dd></div>
+            <div>
+              <dt>Labor</dt>
+              <dd>
+                {{ item.totalLaborHours }} h
+                @if (item.approvedAt) {
+                  <span class="muted">· {{ item.approvedLaborHours }} h approved</span>
+                }
+              </dd>
+            </div>
+            @if (item.estimatedCompletionAt) {
+              <div><dt>Ready by</dt><dd>{{ item.estimatedCompletionAt | date: 'dd.MM.yyyy HH:mm' }}</dd></div>
+            }
+            @if (item.repairCompletedAt) {
+              <div><dt>Repaired</dt><dd>{{ item.repairCompletedAt | date: 'dd.MM.yyyy HH:mm' }}</dd></div>
+            }
+          </dl>
+
+          @if (canWork() && hasStageActions()) {
+            <div class="form-actions stage">
+              @switch (item.status) {
+                @case ('IN_PROGRESS') {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="busy() || item.faultCount === 0"
+                    [matTooltip]="item.faultCount === 0 ? 'Add at least one fault first' : ''"
+                    (click)="complete(item)"
+                  >
+                    <mat-icon>task_alt</mat-icon>
+                    Complete inspection
+                  </button>
+                }
+                @case ('COMPLETED') {
+                  <p class="stage-note"><mat-icon>hourglass_top</mat-icon>Waiting for the client's decision on each fault</p>
+                }
+                @case ('APPROVED') {
+                  @if (canStartRepair()) {
+                    <button mat-flat-button type="button" [disabled]="busy()" (click)="repair(item, 'IN_REPAIR')">
+                      <mat-icon>build</mat-icon>
+                      Start repair
+                    </button>
+                  } @else {
+                    <p class="stage-note"><mat-icon>local_shipping</mat-icon>Waiting for parts from the supplier</p>
+                  }
+                }
+                @case ('IN_REPAIR') {
+                  <button mat-flat-button type="button" [disabled]="busy()" (click)="repair(item, 'REPAIRED')">
+                    <mat-icon>done_all</mat-icon>
+                    Complete repair
+                  </button>
+                }
+              }
+            </div>
+          }
+        </section>
+
+        @if (item.status === 'COMPLETED' && isAdmin()) {
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><mat-icon>how_to_reg</mat-icon>Client approval</h2>
+                <p class="card-description">Record what the client agreed to repair. Every fault needs a decision.</p>
+              </div>
+            </div>
+            <app-approval-panel [inspection]="item" [estimate]="estimate()" (decided)="decided($event)" />
+          </section>
+        }
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title"><mat-icon>report</mat-icon>Faults ({{ item.faultCount }})</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Priority</th>
+                  <th>Fault</th>
+                  <th>Category</th>
+                  <th>Mechanic</th>
+                  <th>Labor</th>
+                  <th>Parts</th>
+                  <th>Client</th>
+                  @if (item.status === 'IN_PROGRESS' && canWork()) {
+                    <th class="actions"><span class="cdk-visually-hidden">Remove</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of faults(); track row.fault.id) {
+                  <tr>
+                    <td><span [class]="'badge badge-' + row.priority.tone">{{ row.priority.label }}</span></td>
+                    <td class="wrap">
+                      <strong>{{ row.fault.title }}</strong>
+                      @if (row.fault.warrantyVisitId) {
+                        <span class="badge badge-success warranty">Warranty · visit #{{ row.fault.warrantyVisitId }}</span>
+                      }
+                      @if (row.fault.description) {
+                        <small class="muted description">{{ row.fault.description }}</small>
+                      }
+                    </td>
+                    <td>{{ humanize(row.fault.category) }}</td>
+                    <td>{{ row.fault.mechanicName }}</td>
+                    <td>{{ row.fault.laborHours }} h</td>
+                    <td class="wrap">
+                      @for (part of row.fault.parts; track part.partNumber) {
+                        <span class="part">{{ part.partNumber }} × {{ part.quantity }}</span>
+                      } @empty {
+                        <span class="muted">-</span>
+                      }
+                    </td>
+                    <td><span [class]="'badge badge-' + row.approval.tone">{{ row.approval.label }}</span></td>
+                    @if (item.status === 'IN_PROGRESS' && canWork()) {
+                      <td class="actions">
+                        <button
+                          mat-icon-button
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="removeFault(item, row.fault)"
+                          [attr.aria-label]="'Remove ' + row.fault.title"
+                        >
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                } @empty {
+                  <tr><td colspan="8" class="empty muted">No faults recorded yet</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        @if (item.status === 'IN_PROGRESS' && canWork()) {
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><mat-icon>add_circle</mat-icon>Record a fault</h2>
+                <p class="card-description">
+                  The same fault on this car within 30 days of a repair is marked as warranty and repaired for free.
+                </p>
+              </div>
+            </div>
+            <app-fault-form [inspectionId]="item.id" [catalog]="catalog()" (added)="faultAdded($event)" />
+          </section>
+        }
+      </div>
+    }
+  }
+}

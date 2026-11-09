@@ -1,0 +1,46 @@
+.arrival {
+  position: relative;
+  overflow: hidden;
+  max-width: 1000px;
+}
+
+.progress {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.upper {
+  text-transform: uppercase;
+}
+
+.full {
+  width: 100%;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-primary-soft);
+  color: var(--app-primary-hover);
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  a {
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
+.notice-error {
+  background: var(--app-danger-soft);
+  color: var(--app-danger);
+}
