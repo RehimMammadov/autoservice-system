@@ -1,5 +1,6 @@
 package com.autoservice.diagnostics.messaging;
 
+import com.autoservice.common.command.BillingDocumentCommand;
 import com.autoservice.common.command.ConsumePartsCommand;
 import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReservePartsCommand;
@@ -18,7 +19,7 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class PartsCommandPublisher {
+public class CommandPublisher {
 
     private final RabbitTemplate rabbitTemplate;
 
@@ -38,6 +39,13 @@ public class PartsCommandPublisher {
     public void onConsume(ConsumePartsCommand command) {
         send(RabbitQueues.PARTS_CONSUME, command, command.commandId(), command.correlationId(), command.visitId(),
                 "write-off after repair");
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onBilling(BillingDispatch dispatch) {
+        BillingDocumentCommand command = dispatch.command();
+        send(dispatch.queue(), command, command.commandId(), command.correlationId(), command.visitId(),
+                command.works().size() + " work(s), " + command.parts().size() + " part line(s)");
     }
 
     private void send(String queue, Object command, UUID commandId, String correlationId, Long visitId,

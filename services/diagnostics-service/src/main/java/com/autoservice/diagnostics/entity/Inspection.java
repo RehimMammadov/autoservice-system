@@ -67,6 +67,9 @@ public class Inspection {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "estimate_sent_at")
+    private Instant estimateSentAt;
+
     @Column(name = "approved_at")
     private Instant approvedAt;
 

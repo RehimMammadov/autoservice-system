@@ -52,6 +52,7 @@ public class RepairFlowService {
     private final InspectionMapper inspectionMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final PartsStatusEvaluator partsStatusEvaluator;
+    private final BillingNotifier billingNotifier;
 
     @Transactional
     public InspectionResponse decide(Long visitId, ApprovalRequest request) {
@@ -111,6 +112,7 @@ public class RepairFlowService {
                 rejectedParts,
                 approvedHours,
                 estimatedCompletion));
+        billingNotifier.sendEstimateIfReady(inspection);
         return inspectionMapper.toResponse(inspection);
     }
 
@@ -150,6 +152,7 @@ public class RepairFlowService {
         if (inspection.getPartsStatus() == PartsStatus.RESERVED) {
             eventPublisher.publishEvent(ConsumePartsCommand.of(correlationId(), inspection.getVisitId()));
         }
+        billingNotifier.sendInvoice(inspection);
         eventPublisher.publishEvent(RepairCompletedEvent.of(
                 correlationId(), inspection.getVisitId(), inspection.getInspector().getId()));
     }

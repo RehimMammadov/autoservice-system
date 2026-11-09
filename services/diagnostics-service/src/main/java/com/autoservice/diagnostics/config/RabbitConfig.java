@@ -20,15 +20,16 @@ import java.util.List;
 @Configuration
 public class RabbitConfig {
 
-    private static final List<String> PARTS_QUEUES =
-            List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME);
+    private static final List<String> COMMAND_QUEUES =
+            List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME,
+                    RabbitQueues.BILLING_ESTIMATE, RabbitQueues.BILLING_INVOICE);
 
     @Bean
-    public Declarables partsTopology() {
+    public Declarables commandTopology() {
         DirectExchange exchange = ExchangeBuilder.directExchange(RabbitQueues.EXCHANGE).durable(true).build();
         DirectExchange deadLetterExchange = ExchangeBuilder.directExchange(RabbitQueues.DLX).durable(true).build();
         List<Declarable> declarables = new ArrayList<>(List.of(exchange, deadLetterExchange));
-        for (String name : PARTS_QUEUES) {
+        for (String name : COMMAND_QUEUES) {
             String deadLetterName = RabbitQueues.dlq(name);
             Queue queue = QueueBuilder.durable(name)
                     .deadLetterExchange(RabbitQueues.DLX)

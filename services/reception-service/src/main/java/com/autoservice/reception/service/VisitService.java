@@ -137,6 +137,12 @@ public class VisitService {
     }
 
     @Transactional
+    public void onEstimateSent(Long visitId) {
+        moveByRepairEvent(visitId, EnumSet.of(VisitStatus.INSPECTED), VisitStatus.WAITING_APPROVAL, null,
+                "estimate sent to the client");
+    }
+
+    @Transactional
     public void onEstimateDecided(Long visitId, boolean rejectedByClient, Instant estimatedReadyAt) {
         if (rejectedByClient) {
             moveByRepairEvent(visitId, AWAITING_DECISION, VisitStatus.REJECTED_BY_CLIENT, null,
