@@ -1,0 +1,77 @@
+<main class="login">
+  <section class="login-card card">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" class="progress" />
+    }
+
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><mat-icon>directions_car</mat-icon></span>
+      <span class="brand-text">
+        <strong>AUTOSERVICE</strong>
+        <small>Service Management</small>
+      </span>
+    </div>
+
+    <h1>Sign in</h1>
+    <p class="muted intro">Use your staff account. Menus and actions depend on your role.</p>
+
+    @if (expired && !error()) {
+      <p class="notice" role="status">
+        <mat-icon>schedule</mat-icon>
+        Your session has expired. Please sign in again.
+      </p>
+    }
+    @if (error(); as message) {
+      <p class="notice notice-error" role="alert">
+        <mat-icon>error</mat-icon>
+        {{ message }}
+      </p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input matInput formControlName="username" autocomplete="username" autofocus />
+        <mat-icon matPrefix>person</mat-icon>
+        @if (form.controls.username.hasError('required')) {
+          <mat-error>Username is required</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          formControlName="password"
+          autocomplete="current-password"
+          [type]="hidePassword() ? 'password' : 'text'"
+        />
+        <mat-icon matPrefix>lock</mat-icon>
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          (click)="hidePassword.set(!hidePassword())"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" class="submit" [disabled]="loading()">
+        Sign in
+        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+      </button>
+    </form>
+
+    <ul class="roles" aria-label="Available roles">
+      <li><span class="badge badge-primary">ADMIN</span></li>
+      <li><span class="badge">MECHANIC</span></li>
+      <li><span class="badge">WAREHOUSE</span></li>
+      <li><span class="badge">CASHIER</span></li>
+    </ul>
+  </section>
+</main>

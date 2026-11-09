@@ -1,0 +1,112 @@
+<mat-sidenav-container class="frame" autosize>
+  <mat-sidenav
+    #drawer
+    class="sidebar"
+    [class.collapsed]="collapsed() && !handset()"
+    [mode]="handset() ? 'over' : 'side'"
+    [opened]="!handset()"
+  >
+    <div class="sidebar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <mat-icon>directions_car</mat-icon>
+        </span>
+        <span class="brand-text">
+          <strong>AUTOSERVICE</strong>
+          <small>Service Management</small>
+        </span>
+        @if (!handset()) {
+          <button
+            type="button"
+            class="collapse"
+            [attr.aria-label]="collapsed() ? 'Expand menu' : 'Collapse menu'"
+            (click)="toggleCollapsed()"
+          >
+            <mat-icon>{{ collapsed() ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left' }}</mat-icon>
+          </button>
+        }
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        @for (group of groups(); track group.label) {
+          <p class="nav-group">{{ group.label }}</p>
+          @for (item of group.items; track item.path) {
+            <a
+              class="nav-item"
+              [routerLink]="item.path"
+              routerLinkActive="active"
+              [matTooltip]="item.label"
+              [matTooltipDisabled]="!collapsed() || handset()"
+              matTooltipPosition="right"
+              (click)="handset() && drawer.close()"
+            >
+              <mat-icon>{{ item.icon }}</mat-icon>
+              <span class="nav-label">{{ item.label }}</span>
+            </a>
+          }
+        }
+      </nav>
+
+      @if (user(); as current) {
+        <button
+          type="button"
+          class="profile"
+          [matMenuTriggerFor]="profileMenu"
+          [attr.aria-label]="'Account menu for ' + current.fullName"
+        >
+          <span class="avatar" [style.background]="avatarColor()">{{ initials() }}</span>
+          <span class="profile-text">
+            <strong>{{ current.fullName }}</strong>
+            <small>{{ current.username }} · {{ current.roles.join(', ') }}</small>
+          </span>
+          <mat-icon class="profile-chevron">chevron_right</mat-icon>
+        </button>
+        <mat-menu #profileMenu="matMenu" xPosition="after" yPosition="above">
+          <div class="menu-header" (click)="$event.stopPropagation()">
+            <span class="avatar" [style.background]="avatarColor()">{{ initials() }}</span>
+            <span>
+              <strong>{{ current.fullName }}</strong>
+              <small class="muted">Signed in as {{ current.username }}</small>
+            </span>
+          </div>
+          <button mat-menu-item (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            <span>Sign out</span>
+          </button>
+        </mat-menu>
+      }
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="main">
+    <header class="topbar">
+      @if (handset()) {
+        <button mat-icon-button class="menu-button" aria-label="Open menu" (click)="drawer.toggle()">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <div class="heading">
+        <h1>{{ page().title }}</h1>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a routerLink="/home">AutoService</a>
+          @if (page().group; as group) {
+            <mat-icon>chevron_right</mat-icon>
+            <span>{{ group }}</span>
+          }
+          @if (page().title) {
+            <mat-icon>chevron_right</mat-icon>
+            <span class="current">{{ page().title }}</span>
+          }
+        </nav>
+      </div>
+      <span class="date">
+        <mat-icon>calendar_today</mat-icon>
+        {{ today | date: 'EEE, d MMM y' }}
+      </span>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

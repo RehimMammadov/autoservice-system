@@ -1,0 +1,22 @@
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><mat-icon>{{ icon() }}</mat-icon>{{ title() }}</h2>
+      <p class="card-description">{{ description() }}</p>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      @let current = probe();
+      @if (current.state === 'loading') {
+        <mat-spinner diameter="28" />
+      } @else if (current.state === 'error') {
+        <span class="muted">Data is not available right now</span>
+      } @else {
+        <span class="stat-label">{{ probeLabel() }}</span>
+        <strong class="stat-value">{{ current.count }}</strong>
+      }
+    </div>
+  </div>
+</section>
