@@ -1,0 +1,85 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties],optional:file:../../.env[.properties]
+  webflux:
+    problemdetails:
+      enabled: true
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 30s
+          default-filters:
+            - RemoveRequestHeader=Authorization
+            - DedupeResponseHeader=X-Correlation-Id, RETAIN_FIRST
+          routes:
+            - id: reception-service
+              uri: ${RECEPTION_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/reception/**
+            - id: diagnostics-service
+              uri: ${DIAGNOSTICS_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/diagnostics/**
+            - id: parts-service
+              uri: ${PARTS_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/parts/**
+            - id: billing-service
+              uri: ${BILLING_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/billing/**
+
+app:
+  security:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+    jwt:
+      secret: ${JWT_SECRET:}
+      issuer: autoservice-gateway
+      ttl: ${JWT_TTL:8h}
+    users:
+      - username: admin
+        password: ${GATEWAY_ADMIN_PASSWORD:}
+        full-name: Service Administrator
+        roles: [ADMIN]
+      - username: mechanic
+        password: ${GATEWAY_MECHANIC_PASSWORD:}
+        full-name: Vugar Babayev
+        roles: [MECHANIC]
+      - username: warehouse
+        password: ${GATEWAY_WAREHOUSE_PASSWORD:}
+        full-name: Warehouse Keeper
+        roles: [WAREHOUSE]
+      - username: cashier
+        password: ${GATEWAY_CASHIER_PASSWORD:}
+        full-name: Front Desk Cashier
+        roles: [CASHIER]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true
+    gateway:
+      access: read-only
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  pattern:
+    level: "%5p"

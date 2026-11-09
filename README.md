@@ -352,7 +352,37 @@ autoservice/
 
 ## 🌐 REST API
 
-All endpoints go through the gateway with the prefix `/api`.
+All endpoints go through the gateway `http://localhost:8080` with the prefix `/api` and the header `Authorization: Bearer <token>`.
+
+<details>
+<summary><b>🛡 Auth & roles (api-gateway)</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/auth/login` | Username + password → JWT access token (HS256, 8 h) with `roles` claim |
+| `GET` | `/auth/me` | Current user from the token |
+| `GET` | `/actuator/gateway/routes` | Routes table (`ADMIN`) |
+
+Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JWT_SECRET` come from `.env`.
+
+| Area | `ADMIN` | `MECHANIC` | `WAREHOUSE` | `CASHIER` |
+|---|:---:|:---:|:---:|:---:|
+| Reception: read | ✅ | ✅ | ✅ | ✅ |
+| Reception: visits, bays, cancel | ✅ | ❌ | ❌ | ❌ |
+| Reception: release car | ✅ | ❌ | ❌ | ✅ |
+| Diagnostics: read | ✅ | ✅ | ✅ | ✅ |
+| Diagnostics: inspections, faults, repair status | ✅ | ✅ | ❌ | ❌ |
+| Diagnostics: client approval, mechanics | ✅ | ❌ | ❌ | ❌ |
+| Parts: read | ✅ | ✅ | ✅ | ❌ |
+| Parts: stock, suppliers, orders | ✅ | ❌ | ✅ | ❌ |
+| Billing: estimates, invoices, payments, PDF | ✅ | ❌ | ❌ | ✅ |
+| Billing: dead letters | ✅ | ❌ | ❌ | ❌ |
+
+- No or invalid token → `401` with `WWW-Authenticate: Bearer`; wrong role → `403`; both as ProblemDetail with the correlation ID.
+- The gateway removes `Authorization` and any client-sent `X-User-*` headers, then forwards `X-User-Name`, `X-User-Roles` and `X-Correlation-Id` to the service.
+- Service down → `503` ProblemDetail.
+- CORS allows `http://localhost:4200` (`CORS_ALLOWED_ORIGINS`).
+</details>
 
 <details>
 <summary><b>🅿️ Reception</b></summary>
@@ -480,6 +510,7 @@ mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
 mvn -pl services/parts-service spring-boot:run
 mvn -pl services/billing-service spring-boot:run
+mvn -pl services/api-gateway spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
@@ -488,6 +519,7 @@ mvn -pl services/billing-service spring-boot:run
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 | parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
 | billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
+| api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
 
 ### Commit convention
 
