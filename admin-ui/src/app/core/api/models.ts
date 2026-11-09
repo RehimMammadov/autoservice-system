@@ -112,3 +112,125 @@ export interface WaitingQueue {
   freeBays: number;
   entries: QueueEntry[];
 }
+
+export type FuelType = 'PETROL' | 'DIESEL' | 'HYBRID' | 'ELECTRIC';
+export type Specialization = 'ENGINE' | 'ELECTRICAL' | 'SUSPENSION' | 'BODY';
+export type FaultPriority = 'CRITICAL' | 'RECOMMENDED' | 'CAN_WAIT';
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type PartsStatus = 'NOT_REQUIRED' | 'PENDING' | 'RESERVED' | 'MISSING';
+export type RepairStage = 'IN_REPAIR' | 'REPAIRED';
+
+export const FUEL_TYPES: FuelType[] = ['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC'];
+export const SPECIALIZATIONS: Specialization[] = ['ENGINE', 'ELECTRICAL', 'SUSPENSION', 'BODY'];
+export const FAULT_PRIORITIES: FaultPriority[] = ['CRITICAL', 'RECOMMENDED', 'CAN_WAIT'];
+
+export interface VisitDetails extends Visit {
+  releasedAt: string | null;
+  cancelReason: string | null;
+  clientId: number;
+  carId: number;
+  bayId: number | null;
+}
+
+export interface Car {
+  id: number;
+  plateNumber: string;
+  vin: string;
+  brand: string;
+  model: string;
+  manufactureYear: number | null;
+  mileage: number;
+  fuelType: FuelType;
+  engineVolume: number | null;
+  enginePower: number;
+  ownerId: number;
+  ownerName: string;
+}
+
+export interface CarHistory {
+  car: Car;
+  totalVisits: number;
+  visits: VisitDetails[];
+}
+
+export interface Client {
+  id: number;
+  fullName: string;
+  phone: string;
+  email: string | null;
+}
+
+export interface CreateVisitRequest {
+  client: { fullName: string; phone: string; email: string | null };
+  car: {
+    plateNumber: string;
+    vin: string;
+    brand: string;
+    model: string;
+    manufactureYear: number | null;
+    mileage: number;
+    fuelType: FuelType;
+    engineVolume: number | null;
+    enginePower: number;
+  };
+  complaint: string;
+}
+
+export interface FaultPart {
+  partNumber: string;
+  partName: string;
+  quantity: number;
+}
+
+export interface Fault {
+  id: number;
+  title: string;
+  description: string | null;
+  category: Specialization;
+  priority: FaultPriority;
+  laborHours: number;
+  approval: ApprovalStatus;
+  decidedAt: string | null;
+  warrantyVisitId: number | null;
+  mechanicId: number;
+  mechanicName: string;
+  parts: FaultPart[];
+}
+
+export interface Inspection {
+  id: number;
+  visitId: number;
+  plateNumber: string;
+  complaint: string;
+  status: InspectionStatus;
+  inspectorId: number;
+  inspectorName: string;
+  startedAt: string;
+  completedAt: string | null;
+  faultCount: number;
+  totalLaborHours: number;
+  approvedLaborHours: number | null;
+  approvedAt: string | null;
+  partsStatus: PartsStatus | null;
+  repairStartedAt: string | null;
+  estimatedCompletionAt: string | null;
+  repairCompletedAt: string | null;
+  faults: Fault[];
+}
+
+export interface FaultRequest {
+  title: string;
+  description: string | null;
+  category: Specialization;
+  priority: FaultPriority;
+  laborHours: number;
+  parts: FaultPart[];
+}
+
+export interface CatalogPart {
+  id: number;
+  partNumber: string;
+  name: string;
+  price: number;
+  availableQuantity: number;
+}

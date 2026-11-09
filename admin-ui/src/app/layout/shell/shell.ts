@@ -17,12 +17,18 @@ import {
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { NAV_GROUPS } from '../../core/navigation';
+import { NAV_GROUPS, findNavMatch } from '../../core/navigation';
 import { avatarColor, initials } from '../../core/ui/labels';
+
+interface Crumb {
+  label: string;
+  link: string | null;
+}
 
 interface PageInfo {
   title: string;
-  group: string | null;
+  crumbs: Crumb[];
+  section: string | null;
 }
 
 @Component({
@@ -51,7 +57,12 @@ export class Shell {
   protected readonly groups = computed(() =>
     NAV_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => this.auth.hasAnyRole(item.roles)),
+      items: group.items
+        .filter((item) => this.auth.hasAnyRole(item.roles))
+        .map((item) => ({
+          ...item,
+          children: item.children?.filter((child) => this.auth.hasAnyRole(child.roles)) ?? [],
+        })),
     })).filter((group) => group.items.length > 0),
   );
   protected readonly initials = computed(() => initials(this.user()?.fullName));
@@ -68,7 +79,7 @@ export class Shell {
       startWith(null),
       map(() => this.pageInfo(this.router.routerState.snapshot.root)),
     ),
-    { initialValue: { title: '', group: null } },
+    { initialValue: { title: '', crumbs: [], section: null } as PageInfo },
   );
 
   protected toggleCollapsed(): void {
@@ -84,11 +95,15 @@ export class Shell {
     while (route.firstChild) {
       route = route.firstChild;
     }
-    const path = `/${route.url.map((segment) => segment.path).join('/')}`;
-    const group = NAV_GROUPS.find((candidate) =>
-      candidate.items.some((item) => item.path === path),
-    );
-    const groupLabel = group && group !== NAV_GROUPS[0] ? group.label : null;
-    return { title: (route.data['title'] as string) ?? '', group: groupLabel };
+    const title = (route.data['title'] as string) ?? '';
+    const match = findNavMatch(this.router.url);
+    const crumbs: Crumb[] = [{ label: 'AutoService', link: '/home' }];
+    if (match && match.group !== NAV_GROUPS[0]) {
+      crumbs.push({ label: match.group.label, link: null });
+      if (match.item.label !== title) {
+        crumbs.push({ label: match.item.label, link: match.item.path });
+      }
+    }
+    return { title, crumbs, section: match?.item.path ?? null };
   }
 }

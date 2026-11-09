@@ -1,19 +1,34 @@
-export type Tone = 'success' | 'primary' | 'neutral';
+export type Tone = 'success' | 'primary' | 'neutral' | 'warning' | 'danger';
 
 export interface StatusView {
   label: string;
   tone: Tone;
 }
 
-const humanize = (value: string) =>
+export const humanize = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
 
-const SUCCESS = new Set(['READY', 'RELEASED', 'REPAIRED', 'APPROVED', 'PAID', 'PREPAID', 'CLOSED']);
+const SUCCESS = new Set(['READY', 'RELEASED', 'REPAIRED', 'APPROVED', 'PAID', 'PREPAID', 'CLOSED', 'RESERVED']);
 const PRIMARY = new Set(['IN_REPAIR', 'IN_PROGRESS', 'WAITING_INSPECTION', 'COMPLETED', 'INSPECTED']);
+const WARNING = new Set(['WAITING_APPROVAL', 'WAITING_PARTS', 'MISSING', 'PENDING']);
+const DANGER = new Set(['REJECTED', 'REJECTED_BY_CLIENT', 'CANCELLED']);
 
 export function statusView(status: string): StatusView {
-  const tone: Tone = SUCCESS.has(status) ? 'success' : PRIMARY.has(status) ? 'primary' : 'neutral';
+  const tone: Tone = SUCCESS.has(status)
+    ? 'success'
+    : PRIMARY.has(status)
+      ? 'primary'
+      : WARNING.has(status)
+        ? 'warning'
+        : DANGER.has(status)
+          ? 'danger'
+          : 'neutral';
   return { label: humanize(status), tone };
+}
+
+export function priorityView(priority: string): StatusView {
+  const tone: Tone = priority === 'CRITICAL' ? 'danger' : priority === 'RECOMMENDED' ? 'warning' : 'neutral';
+  return { label: humanize(priority), tone };
 }
 
 export function initials(name: string | null | undefined): string {

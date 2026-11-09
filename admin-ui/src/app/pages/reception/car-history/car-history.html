@@ -1,0 +1,142 @@
+<div class="page-stack">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><mat-icon>manage_search</mat-icon>Search by plate</h2>
+        <p class="card-description">Type at least 2 characters of the plate number to find a car and open its visit history.</p>
+      </div>
+    </div>
+    <label class="search plate-search">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        placeholder="e.g. 99-KC or 10-TY-777"
+        aria-label="Search car by plate"
+        [value]="term()"
+        (input)="term.set($any($event.target).value)"
+        (keydown.enter)="openExact()"
+        [matAutocomplete]="auto"
+      />
+      @if (term().trim().length >= 2 && suggestions() === null) {
+        <mat-spinner diameter="18" />
+      }
+    </label>
+    <mat-autocomplete #auto="matAutocomplete" [displayWith]="display" (optionSelected)="select($event)">
+      @if (suggestions(); as cars) {
+        @for (car of cars; track car.id) {
+          <mat-option [value]="car">
+            <span class="option">
+              <strong>{{ car.plateNumber }}</strong>
+              <span class="muted">{{ car.brand }} {{ car.model }} · {{ car.ownerName }}</span>
+            </span>
+          </mat-option>
+        } @empty {
+          <mat-option disabled>No cars found</mat-option>
+        }
+      }
+    </mat-autocomplete>
+  </section>
+
+  @if (history(); as current) {
+    @switch (current.state) {
+      @case ('loading') {
+        <section class="card center"><mat-spinner diameter="32" /></section>
+      }
+      @case ('error') {
+        <section class="card center">
+          <mat-icon class="big muted">search_off</mat-icon>
+          <p class="muted">No car with plate <strong>{{ plate() }}</strong></p>
+        </section>
+      }
+      @default {
+        @if (current.state === 'ready') {
+          @let car = current.data.car;
+          <section class="card">
+            <div class="card-header">
+              <div class="car-head">
+                <span class="plate-badge">{{ car.plateNumber }}</span>
+                <div>
+                  <h2>{{ car.brand }} {{ car.model }}</h2>
+                  <p class="muted">VIN {{ car.vin }}</p>
+                </div>
+              </div>
+              <span class="badge badge-primary">{{ current.data.totalVisits }} visit(s)</span>
+            </div>
+            <dl class="facts">
+              <div><dt>Year</dt><dd>{{ car.manufactureYear ?? '-' }}</dd></div>
+              <div><dt>Mileage</dt><dd>{{ car.mileage | number }} km</dd></div>
+              <div><dt>Fuel</dt><dd>{{ humanize(car.fuelType) }}</dd></div>
+              <div>
+                <dt>Engine</dt>
+                <dd>
+                  @if (car.engineVolume) {
+                    {{ car.engineVolume }} L ·
+                  }
+                  {{ car.enginePower }} hp
+                </dd>
+              </div>
+              <div>
+                <dt>Owner</dt>
+                <dd class="owner">
+                  <span class="avatar small" [style.background]="ownerAvatar().color">{{ ownerAvatar().text }}</span>
+                  {{ car.ownerName }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title"><mat-icon>history</mat-icon>Visit history</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Visit</th>
+                    <th>Complaint</th>
+                    <th>Mileage</th>
+                    <th>Bay</th>
+                    <th>Released</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of visits(); track row.visit.id) {
+                    <tr [class.clickable]="canOpenInspection()" (click)="openInspection(row.visit)">
+                      <td>
+                        <span class="row-text">
+                          <strong>#{{ row.visit.id }}</strong>
+                          <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                        </span>
+                      </td>
+                      <td class="wrap">{{ row.visit.complaint }}</td>
+                      <td>
+                        @if (row.visit.mileage !== null) {
+                          {{ row.visit.mileage | number }} km
+                        } @else {
+                          <span class="muted">-</span>
+                        }
+                      </td>
+                      <td>{{ row.visit.bayName ?? '-' }}</td>
+                      <td>
+                        @if (row.visit.releasedAt) {
+                          {{ row.visit.releasedAt | date: 'dd.MM.yyyy' }}
+                        } @else {
+                          <span class="muted">-</span>
+                        }
+                      </td>
+                      <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="6" class="empty muted">No visits yet</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+</div>
