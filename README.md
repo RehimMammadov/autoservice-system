@@ -213,7 +213,7 @@ flowchart TB
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
-| `repair-events` | `DiagnosisCompleted` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
+| `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
 | `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, billing |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
@@ -223,8 +223,8 @@ flowchart TB
 | `parts.reserve.queue` | diagnostics → parts | Hold parts of every fault when the inspection is completed |
 | `parts.release.queue` | diagnostics → parts | Return rejected parts to stock (saga compensation) |
 | `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
-| `billing.estimate.queue` | diagnostics → billing | Preliminary estimate |
-| `billing.invoice.queue` | diagnostics → billing | Final invoice after `RepairCompleted` |
+| `billing.estimate.queue` | diagnostics → billing | Preliminary estimate once part prices are known after the diagnosis |
+| `billing.invoice.queue` | diagnostics → billing | Final invoice for approved works and used parts after the repair |
 | `supplier.order.queue` | parts → internal worker | Auto-reorder when available stock drops below the minimum or a repair waits for a part: cheapest supplier for restocking, fastest one when a car is waiting |
 
 > Every queue has a dead-letter queue `*.dlq` and **3 retry attempts with exponential backoff**.
@@ -418,9 +418,11 @@ All endpoints go through the gateway with the prefix `/api`.
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` | `/billing/estimates` | All estimates |
 | `GET` | `/billing/estimates/{visitId}` | Preliminary estimate |
-| `GET` | `/billing/invoices/{visitId}` | Final invoice |
-| `POST` | `/billing/invoices/{id}/pay` | Pay invoice |
+| `GET` | `/billing/invoices?status=` | Invoices: `UNPAID` · `PARTIALLY_PAID` · `PAID` |
+| `GET` | `/billing/invoices/{visitId}` | Final invoice with payments |
+| `POST` | `/billing/invoices/{id}/pay` | Full or partial payment: `CASH` · `CARD` · `TRANSFER` |
 | `GET` | `/billing/reports?from=&to=` | Reports |
 </details>
 
@@ -474,6 +476,7 @@ mvn clean install
 mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
 mvn -pl services/parts-service spring-boot:run
+mvn -pl services/billing-service spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
@@ -481,6 +484,7 @@ mvn -pl services/parts-service spring-boot:run
 | reception-service | http://localhost:8081/swagger-ui.html | http://localhost:8081/actuator/health |
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 | parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
+| billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
 
 ### Commit convention
 

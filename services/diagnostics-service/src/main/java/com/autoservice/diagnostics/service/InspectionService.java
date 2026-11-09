@@ -52,6 +52,7 @@ public class InspectionService {
     private final FaultMapper faultMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final PartsStatusEvaluator partsStatusEvaluator;
+    private final BillingNotifier billingNotifier;
 
     @Transactional
     public InspectionResponse create(CreateInspectionRequest request) {
@@ -198,6 +199,7 @@ public class InspectionService {
             log.info("Parts for visit {} put on hold until the client decides: {}", inspection.getVisitId(),
                     parts.stream().map(PartLine::partNumber).toList());
         }
+        billingNotifier.sendEstimateIfReady(inspection);
         return inspectionMapper.toResponse(inspection);
     }
 

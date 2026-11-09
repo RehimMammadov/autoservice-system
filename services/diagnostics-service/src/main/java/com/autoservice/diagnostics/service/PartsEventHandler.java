@@ -31,6 +31,7 @@ public class PartsEventHandler {
     private final InspectionRepository inspectionRepository;
     private final VisitPartRepository visitPartRepository;
     private final PartsStatusEvaluator partsStatusEvaluator;
+    private final BillingNotifier billingNotifier;
 
     @Transactional
     public void onReserved(PartsReservedEvent event) {
@@ -103,6 +104,7 @@ public class PartsEventHandler {
                 .ifPresentOrElse(inspection -> {
                     inspection.setPartsStatus(partsStatusEvaluator.evaluate(inspection));
                     log.info("Parts for visit {} are {}", visitId, inspection.getPartsStatus());
+                    billingNotifier.sendEstimateIfReady(inspection);
                 }, () -> log.info("Parts of visit {} recorded, inspection is not waiting for parts", visitId));
     }
 }

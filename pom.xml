@@ -23,6 +23,7 @@
         <module>services/reception-service</module>
         <module>services/diagnostics-service</module>
         <module>services/parts-service</module>
+        <module>services/billing-service</module>
     </modules>
 
     <properties>
