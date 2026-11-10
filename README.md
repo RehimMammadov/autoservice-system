@@ -20,7 +20,7 @@
   <tr>
     <td align="center"><b>🎨 Frontend</b></td>
     <td>
-      <img src="https://go-skill-icons.vercel.app/api/icons?i=angular,typescript,rxjs,materialui,html,sass,chartjs,nodejs,npm&theme=dark" alt="Angular, TypeScript, RxJS, Angular Material, HTML, Sass, Chart.js, Node.js, npm" /><br />
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=typescript,angular,rxjs,materialui,html,sass,chartjs,nodejs,npm&theme=dark" alt="Angular, TypeScript, RxJS, Angular Material, HTML, Sass, Chart.js, Node.js, npm" /><br />
     </td>
   </tr>
   <tr>
