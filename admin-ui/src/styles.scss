@@ -431,3 +431,25 @@ h3 {
   flex-wrap: wrap;
   margin-top: 8px;
 }
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  strong {
+    color: var(--app-text);
+  }
+}

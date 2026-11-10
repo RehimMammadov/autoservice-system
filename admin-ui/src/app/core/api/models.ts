@@ -234,3 +234,94 @@ export interface CatalogPart {
   price: number;
   availableQuantity: number;
 }
+
+export interface StockPart {
+  id: number;
+  partNumber: string;
+  name: string;
+  price: number;
+  stockQuantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  minStockLevel: number;
+  reorderQuantity: number;
+  lowStock: boolean;
+  updatedAt: string;
+}
+
+export interface SupplierOffer {
+  supplierId: number;
+  supplierName: string;
+  supplierActive: boolean;
+  price: number;
+  deliveryDays: number;
+}
+
+export type SupplierOrderStatus = 'ORDERED' | 'DELIVERED' | 'CANCELLED';
+export type OrderReason = 'LOW_STOCK' | 'CUSTOMER_WAITING' | 'MANUAL';
+
+export interface SupplierOrder {
+  id: number;
+  partId: number;
+  partNumber: string;
+  partName: string;
+  supplierId: number;
+  supplierName: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+  reason: OrderReason;
+  status: SupplierOrderStatus;
+  expectedAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+}
+
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER';
+export const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'CARD', 'TRANSFER'];
+
+export interface BillingDocument {
+  id: number;
+  kind: 'ESTIMATE' | 'INVOICE';
+  number: string;
+  visitId: number;
+  status: DocumentStatus;
+  client: { name: string; phone: string; visits: number | null };
+  car: { plateNumber: string; model: string };
+  subtotal: number;
+  discountPercent: number;
+  discountAmount: number;
+  warrantyAmount: number;
+  total: number;
+  prepaymentRequired: number;
+  prepaidAmount: number;
+  paidAmount: number;
+  amountDue: number;
+  refundDue: number;
+  currency: string;
+  issuedAt: string;
+  paidAt: string | null;
+}
+
+export interface BillingReport {
+  from: string;
+  to: string;
+  currency: string;
+  summary: {
+    revenue: number;
+    invoiced: number;
+    invoices: number;
+    paidInvoices: number;
+    averageInvoice: number;
+    discounts: number;
+    warrantyCovered: number;
+    outstanding: number;
+  };
+  daily: { date: string; revenue: number; invoiced: number; invoices: number }[];
+  monthly: { month: string; revenue: number; invoiced: number; invoices: number }[];
+  paymentMethods: { method: PaymentMethod; amount: number; payments: number }[];
+  topFaults: { title: string; category: string | null; count: number; laborHours: number }[];
+  topParts: { partNumber: string; name: string; quantity: number; amount: number }[];
+  repairTime: { visits: number; averageHours: number; minHours: number; maxHours: number };
+  bays: { bay: string; visits: number; hours: number; utilizationPercent: number }[];
+}

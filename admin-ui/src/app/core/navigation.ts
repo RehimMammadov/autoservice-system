@@ -44,8 +44,27 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Back office',
     items: [
-      { path: '/warehouse', label: 'Warehouse', icon: 'inventory_2', roles: ['ADMIN', 'WAREHOUSE'] },
-      { path: '/billing', label: 'Billing', icon: 'receipt_long', roles: ['ADMIN', 'CASHIER'] },
+      {
+        path: '/warehouse',
+        label: 'Warehouse',
+        icon: 'inventory_2',
+        roles: ['ADMIN', 'WAREHOUSE'],
+        children: [
+          { path: '/warehouse/parts', label: 'Spare parts', icon: 'inventory_2' },
+          { path: '/warehouse/orders', label: 'Supplier orders', icon: 'local_shipping' },
+        ],
+      },
+      {
+        path: '/billing',
+        label: 'Billing',
+        icon: 'receipt_long',
+        roles: ['ADMIN', 'CASHIER'],
+        children: [
+          { path: '/billing/invoices', label: 'Invoices', icon: 'receipt_long' },
+          { path: '/billing/estimates', label: 'Estimates', icon: 'request_quote' },
+          { path: '/billing/reports', label: 'Reports', icon: 'insights' },
+        ],
+      },
     ],
   },
 ];

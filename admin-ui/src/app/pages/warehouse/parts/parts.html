@@ -1,0 +1,122 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>inventory_2</mat-icon>Spare parts</h2>
+      <p class="card-description">
+        Stock, reserved and available quantity. Below the minimum level a supplier order is created automatically.
+      </p>
+    </div>
+    <div class="tools">
+      <span class="summary-chip">
+        Stock value <strong>{{ stockValue() | currency: 'AZN' : 'symbol-narrow' }}</strong>
+      </span>
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Part number or name..."
+          aria-label="Search parts"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Stock level">
+    <button type="button" role="tab" class="tab" [class.active]="activeTab() === 'all'" [attr.aria-selected]="activeTab() === 'all'" (click)="activeTab.set('all')">
+      All ({{ counts().all }})
+    </button>
+    <button type="button" role="tab" class="tab" [class.active]="activeTab() === 'low'" [attr.aria-selected]="activeTab() === 'low'" (click)="activeTab.set('low')">
+      Below minimum ({{ counts().low }})
+    </button>
+    <button type="button" role="tab" class="tab" [class.active]="activeTab() === 'out'" [attr.aria-selected]="activeTab() === 'out'" (click)="activeTab.set('out')">
+      Not available ({{ counts().out }})
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Part</th>
+          <th>Price</th>
+          <th>In stock</th>
+          <th>Reserved</th>
+          <th>Available</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (parts().state) {
+          @case ('loading') {
+            <tr><td colspan="7" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="7" class="empty muted">
+                Parts service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.part.id) {
+              <tr>
+                <td>
+                  <span class="row-text">
+                    <strong>{{ row.part.name }}</strong>
+                    <small class="mono">{{ row.part.partNumber }}</small>
+                  </span>
+                </td>
+                <td>{{ row.part.price | currency: 'AZN' : 'symbol-narrow' }}</td>
+                <td>{{ row.part.stockQuantity }}</td>
+                <td>{{ row.part.reservedQuantity }}</td>
+                <td>
+                  <span class="level" [matTooltip]="'Minimum level ' + row.part.minStockLevel">
+                    <strong>{{ row.part.availableQuantity }}</strong>
+                    <span class="bar">
+                      <span class="fill" [class.low]="row.part.lowStock" [style.width.%]="row.fill"></span>
+                    </span>
+                    <small class="muted">min {{ row.part.minStockLevel }}</small>
+                  </span>
+                </td>
+                <td>
+                  @if (row.part.availableQuantity <= 0) {
+                    <span class="badge badge-danger">Not available</span>
+                  } @else if (row.part.lowStock) {
+                    <span class="badge badge-warning">Below minimum</span>
+                  } @else {
+                    <span class="badge badge-success">In stock</span>
+                  }
+                </td>
+                <td class="actions">
+                  <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Actions for ' + row.part.partNumber">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #menu="matMenu" xPosition="before">
+                    <button mat-menu-item type="button" (click)="open('delivery', row.part)">
+                      <mat-icon>add_box</mat-icon>
+                      <span>Receive delivery</span>
+                    </button>
+                    <button mat-menu-item type="button" (click)="open('order', row.part)">
+                      <mat-icon>local_shipping</mat-icon>
+                      <span>Order from supplier</span>
+                    </button>
+                    <button mat-menu-item type="button" [disabled]="row.part.availableQuantity <= 0" (click)="open('writeoff', row.part)">
+                      <mat-icon>remove_circle</mat-icon>
+                      <span>Write off</span>
+                    </button>
+                  </mat-menu>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty muted">No parts match this filter</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
