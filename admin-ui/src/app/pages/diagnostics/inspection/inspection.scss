@@ -1,0 +1,88 @@
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 160px;
+  text-align: center;
+}
+
+.big {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+
+  h2 {
+    font-size: 18px;
+  }
+}
+
+.complaint {
+  margin: 4px 0 0;
+}
+
+.head-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plate-badge {
+  flex: none;
+  padding: 8px 12px;
+  border: 2px solid var(--app-text);
+  border-radius: 6px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.stage {
+  justify-content: flex-start;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.stage-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--app-text-muted);
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+.wrap {
+  white-space: normal;
+  min-width: 200px;
+}
+
+.warranty {
+  margin-left: 8px;
+}
+
+.description {
+  display: block;
+  margin-top: 2px;
+}
+
+.part {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--app-surface-muted);
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+}

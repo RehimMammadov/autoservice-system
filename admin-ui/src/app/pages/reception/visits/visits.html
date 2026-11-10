@@ -1,0 +1,156 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>list_alt</mat-icon>Visits</h2>
+      <p class="card-description">Every car that arrived at the service. The list refreshes live when a status changes.</p>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Plate, client, phone, #visit..."
+          aria-label="Search visits"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+      @if (canRegister()) {
+        <a mat-flat-button routerLink="/reception/new">
+          Register arrival
+          <mat-icon iconPositionEnd>add</mat-icon>
+        </a>
+      }
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Visit status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ counts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Visit</th>
+          <th>Car</th>
+          <th>Client</th>
+          <th>Bay</th>
+          <th>Ready by</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (visits().state) {
+          @case ('loading') {
+            <tr><td colspan="7" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="7" class="empty muted">
+                Reception service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.visit.id) {
+              <tr class="clickable" (click)="openHistory(row.visit)">
+                <td>
+                  <span class="row-text">
+                    <strong>#{{ row.visit.id }}</strong>
+                    <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span class="cell-main">
+                    <span class="avatar" [style.background]="row.color">{{ row.avatar }}</span>
+                    <span class="row-text">
+                      <strong>{{ row.visit.brand }} {{ row.visit.model }}</strong>
+                      <small>{{ row.visit.plateNumber }}</small>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.visit.clientName }}</span>
+                    <small>{{ row.visit.clientPhone }}</small>
+                  </span>
+                </td>
+                <td>
+                  @if (row.visit.bayName) {
+                    {{ row.visit.bayName }}
+                  } @else if (row.visit.queuePosition) {
+                    <span class="badge badge-warning">Queue #{{ row.visit.queuePosition }}</span>
+                  } @else {
+                    <span class="muted">-</span>
+                  }
+                </td>
+                <td>
+                  @if (row.visit.estimatedReadyAt) {
+                    {{ row.visit.estimatedReadyAt | date: 'dd.MM HH:mm' }}
+                  } @else {
+                    <span class="muted">-</span>
+                  }
+                </td>
+                <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                <td class="actions" (click)="$event.stopPropagation()">
+                  @if (busyVisit() === row.visit.id) {
+                    <mat-spinner diameter="20" />
+                  } @else {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      [matMenuTriggerFor]="menu"
+                      [attr.aria-label]="'Actions for visit ' + row.visit.id"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #menu="matMenu" xPosition="before">
+                      <button mat-menu-item type="button" (click)="openHistory(row.visit)">
+                        <mat-icon>history</mat-icon>
+                        <span>Car history</span>
+                      </button>
+                      @if (canOpenInspection()) {
+                        <button mat-menu-item type="button" (click)="openInspection(row.visit)">
+                          <mat-icon>fact_check</mat-icon>
+                          <span>Inspection</span>
+                        </button>
+                      }
+                      @if (canRelease() && row.releasable) {
+                        <button mat-menu-item type="button" (click)="release(row.visit)">
+                          <mat-icon>key</mat-icon>
+                          <span>Release car</span>
+                        </button>
+                      }
+                      @if (canCancel() && row.cancellable) {
+                        <button mat-menu-item type="button" (click)="cancel(row.visit)">
+                          <mat-icon>cancel</mat-icon>
+                          <span>Cancel visit</span>
+                        </button>
+                      }
+                    </mat-menu>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty muted">No visits match this filter</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

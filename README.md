@@ -20,7 +20,7 @@
   <tr>
     <td align="center"><b>🎨 Frontend</b></td>
     <td>
-      <img src="https://go-skill-icons.vercel.app/api/icons?i=angular,typescript,rxjs,materialui,html,sass,chartjs,nodejs,npm&theme=dark" alt="Angular, TypeScript, RxJS, Angular Material, HTML, Sass, Chart.js, Node.js, npm" /><br />
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=typescript,angular,rxjs,materialui,html,sass,chartjs,nodejs,npm&theme=dark" alt="Angular, TypeScript, RxJS, Angular Material, HTML, Sass, Chart.js, Node.js, npm" /><br />
     </td>
   </tr>
   <tr>
@@ -169,7 +169,7 @@ flowchart TB
     end
 
     UI -- REST --> GW
-    UI -. "WebSocket / STOMP" .-> REC
+    UI -. "WebSocket / STOMP" .-> GW
     GW --> REC & DIA & PAR & BIL
 
     REC <--> K
@@ -352,7 +352,38 @@ autoservice/
 
 ## 🌐 REST API
 
-All endpoints go through the gateway with the prefix `/api`.
+All endpoints go through the gateway `http://localhost:8080` with the prefix `/api` and the header `Authorization: Bearer <token>`.
+
+<details>
+<summary><b>🛡 Auth & roles (api-gateway)</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/auth/login` | Username + password → JWT access token (HS256, 8 h) with `roles` claim |
+| `GET` | `/auth/me` | Current user from the token |
+| `GET` | `/actuator/gateway/routes` | Routes table (`ADMIN`) |
+
+Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JWT_SECRET` come from `.env`.
+
+| Area | `ADMIN` | `MECHANIC` | `WAREHOUSE` | `CASHIER` |
+|---|:---:|:---:|:---:|:---:|
+| Reception: read | ✅ | ✅ | ✅ | ✅ |
+| Reception: visits, bays, cancel | ✅ | ❌ | ❌ | ❌ |
+| Reception: release car | ✅ | ❌ | ❌ | ✅ |
+| Diagnostics: read | ✅ | ✅ | ✅ | ✅ |
+| Diagnostics: inspections, faults, repair status | ✅ | ✅ | ❌ | ❌ |
+| Diagnostics: client approval, mechanics | ✅ | ❌ | ❌ | ❌ |
+| Parts: read | ✅ | ✅ | ✅ | ❌ |
+| Parts: stock, suppliers, orders | ✅ | ❌ | ✅ | ❌ |
+| Billing: estimates, invoices, payments, PDF | ✅ | ❌ | ❌ | ✅ |
+| Billing: dead letters | ✅ | ❌ | ❌ | ❌ |
+
+- No or invalid token → `401` with `WWW-Authenticate: Bearer`; wrong role → `403`; both as ProblemDetail with the correlation ID.
+- The gateway removes `Authorization` and any client-sent `X-User-*` headers, then forwards `X-User-Name`, `X-User-Roles` and `X-Correlation-Id` to the service.
+- Service down → `503` ProblemDetail.
+- WebSocket `/ws` is routed to reception; the browser cannot send headers in the handshake, so only for `/ws` the token is accepted as `?access_token=` and removed before forwarding.
+- CORS allows `http://localhost:4200` (`CORS_ALLOWED_ORIGINS`).
+</details>
 
 <details>
 <summary><b>🅿️ Reception</b></summary>
@@ -365,11 +396,12 @@ All endpoints go through the gateway with the prefix `/api`.
 | `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay |
 | `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
+| `GET` | `/reception/cars?plate=` | Search cars by part of the plate, up to 10 |
 | `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
 | `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
-| `WS` | `/ws` (STOMP) | Live updates: `/topic/bays`, `/topic/cars-in-service` |
+| `WS` | `/ws?access_token=` (STOMP, via gateway) | Live updates: `/topic/bays`, `/topic/cars-in-service`; snapshot on subscribe: `/app/bays`, `/app/cars-in-service` |
 | `POST` | `/reception/bookings` | Online booking |
 </details>
 
@@ -426,7 +458,7 @@ All endpoints go through the gateway with the prefix `/api`.
 | `GET` | `/billing/estimates/{visitId}/pdf` · `/billing/invoices/{visitId}/pdf` | PDF: client, car, engine, works, parts, discount, warranty, payments |
 | `GET` | `/billing/dead-letters` | Failed billing commands per dead-letter queue |
 | `POST` | `/billing/dead-letters/{queue}/replay?limit=` | Move failed commands back to the work queue |
-| `GET` | `/billing/reports?from=&to=` | Reports |
+| `GET` | `/billing/reports?from=&to=` | Report for a period (default last 30 days, max 366): revenue per day and month, payment methods, most frequent faults, most used parts, average repair time, bay utilization, discounts, warranty, outstanding |
 </details>
 
 ---
@@ -454,7 +486,7 @@ All endpoints go through the gateway with the prefix `/api`.
 | JDK | 21 |
 | Maven | 3.9+ |
 | Docker Desktop | latest |
-| Node.js + Angular CLI | LTS |
+| Node.js | 22.22.3+ or 24.15+ (Angular 22) |
 | Minikube + kubectl + Helm | latest |
 
 
@@ -480,6 +512,7 @@ mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
 mvn -pl services/parts-service spring-boot:run
 mvn -pl services/billing-service spring-boot:run
+mvn -pl services/api-gateway spring-boot:run
 ```
 
 | Service | Swagger UI | Health |
@@ -488,6 +521,31 @@ mvn -pl services/billing-service spring-boot:run
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 | parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
 | billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
+| api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
+
+### Run admin-ui
+
+```bash
+cd admin-ui
+npm ci
+npm start
+```
+
+Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `cashier` (passwords from `.env`). The dev server proxies `/api` to the gateway on `:8080`.
+
+| What | How |
+|---|---|
+| Login | `POST /api/auth/login`, session (token, user, expiry) kept in `localStorage`, shared between tabs |
+| HTTP interceptors | `Authorization: Bearer` + `X-Correlation-Id` on every `/api` call; `retry` for GET on network/5xx gateway errors; `401` → sign out, other errors → snackbar with the ProblemDetail message |
+| Guards | `authGuard` → `/login?returnUrl=`, `guestGuard` keeps signed-in users away from login, `roleGuard` → `/forbidden` |
+| Menu by role | `ADMIN` all sections; `MECHANIC` Diagnostics; `WAREHOUSE` Warehouse; `CASHIER` Reception, Billing |
+| Session expiry | Automatic sign-out when the JWT expires |
+| Live bay map | `@stomp/rx-stomp` over `/ws`: snapshot on subscribe + `/topic` pushes kept in `BehaviorSubject`s, `combineLatest` of bays, counters and waiting queue, auto reconnect, "Live / Offline" indicator; the dashboard tables reload on every push |
+| Reception pages | Visits list with status tabs, live refresh, release / cancel (with reason) from the row menu; arrival form that finds a returning car by plate and fills the car and owner; car history with plate search (`debounceTime` + `distinctUntilChanged` + `switchMap` + autocomplete) |
+| Diagnostics pages | Inspections list by status; inspection page: record faults with parts from the catalog (warranty marked automatically), complete inspection, client approval per fault with the billing estimate, start and complete repair |
+| Warehouse pages | Spare parts with stock level bar and status tabs, receive delivery / write off / order from a supplier (offers with price and delivery days); supplier orders with receive and cancel |
+| Billing pages | Invoices and estimates with status tabs and totals, payment and prepayment dialog (cash, card, transfer; recorded only), PDF opened in a new tab; reports with Chart.js: revenue per day and month, payment methods, frequent faults, bay utilization, most used parts |
+| Tests | `npm test` (Vitest): auth service, guards, interceptors |
 
 ### Commit convention
 

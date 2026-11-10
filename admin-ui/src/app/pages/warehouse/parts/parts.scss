@@ -1,0 +1,28 @@
+.mono {
+  font-family: ui-monospace, monospace;
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar {
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--app-neutral-soft);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--app-success);
+
+  &.low {
+    background: #d97706;
+  }
+}
