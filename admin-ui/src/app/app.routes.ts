@@ -2,22 +2,6 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 import { Role } from './core/auth/auth.models';
 
-const section = (
-  path: string,
-  roles: Role[],
-  title: string,
-  icon: string,
-  description: string,
-  probeUrl: string,
-  probeLabel: string,
-) => ({
-  path,
-  title: `${title} | AutoService`,
-  canActivate: [roleGuard],
-  data: { roles, title, icon, description, probeUrl, probeLabel },
-  loadComponent: () => import('./pages/section/section').then((m) => m.SectionPage),
-});
-
 export const routes: Routes = [
   {
     path: 'login',
@@ -102,24 +86,52 @@ export const routes: Routes = [
           },
         ],
       },
-      section(
-        'warehouse',
-        ['ADMIN', 'WAREHOUSE'],
-        'Warehouse',
-        'inventory_2',
-        'Spare parts stock, reservations, suppliers and orders',
-        '/api/parts/low-stock',
-        'Parts below minimum stock',
-      ),
-      section(
-        'billing',
-        ['ADMIN', 'CASHIER'],
-        'Billing',
-        'receipt_long',
-        'Estimates, invoices, payments and PDF documents',
-        '/api/billing/invoices',
-        'Invoices issued',
-      ),
+      {
+        path: 'warehouse',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'WAREHOUSE'] satisfies Role[] },
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'parts' },
+          {
+            path: 'parts',
+            title: 'Spare parts | AutoService',
+            data: { title: 'Spare parts' },
+            loadComponent: () => import('./pages/warehouse/parts/parts').then((m) => m.PartsPage),
+          },
+          {
+            path: 'orders',
+            title: 'Supplier orders | AutoService',
+            data: { title: 'Supplier orders' },
+            loadComponent: () => import('./pages/warehouse/orders/orders').then((m) => m.OrdersPage),
+          },
+        ],
+      },
+      {
+        path: 'billing',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'CASHIER'] satisfies Role[] },
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'invoices' },
+          {
+            path: 'invoices',
+            title: 'Invoices | AutoService',
+            data: { title: 'Invoices', kind: 'invoices' },
+            loadComponent: () => import('./pages/billing/documents/documents').then((m) => m.DocumentsPage),
+          },
+          {
+            path: 'estimates',
+            title: 'Estimates | AutoService',
+            data: { title: 'Estimates', kind: 'estimates' },
+            loadComponent: () => import('./pages/billing/documents/documents').then((m) => m.DocumentsPage),
+          },
+          {
+            path: 'reports',
+            title: 'Reports | AutoService',
+            data: { title: 'Reports' },
+            loadComponent: () => import('./pages/billing/reports/reports').then((m) => m.ReportsPage),
+          },
+        ],
+      },
       {
         path: 'forbidden',
         title: 'No access | AutoService',

@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +24,12 @@ public interface BillingDocumentRepository extends JpaRepository<BillingDocument
     Optional<BillingDocument> findWithLinesById(Long id);
 
     List<BillingDocument> findByKindOrderByIssuedAtDesc(DocumentKind kind);
+
+    @EntityGraph(attributePaths = "lines")
+    List<BillingDocument> findByKindAndIssuedAtGreaterThanEqualAndIssuedAtLessThan(DocumentKind kind, Instant from,
+                                                                                 Instant to);
+
+    List<BillingDocument> findByKindAndStatusIn(DocumentKind kind, Collection<DocumentStatus> statuses);
 
     List<BillingDocument> findByKindAndStatusOrderByIssuedAtDesc(DocumentKind kind, DocumentStatus status);
 

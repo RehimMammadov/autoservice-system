@@ -458,7 +458,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/billing/estimates/{visitId}/pdf` · `/billing/invoices/{visitId}/pdf` | PDF: client, car, engine, works, parts, discount, warranty, payments |
 | `GET` | `/billing/dead-letters` | Failed billing commands per dead-letter queue |
 | `POST` | `/billing/dead-letters/{queue}/replay?limit=` | Move failed commands back to the work queue |
-| `GET` | `/billing/reports?from=&to=` | Reports |
+| `GET` | `/billing/reports?from=&to=` | Report for a period (default last 30 days, max 366): revenue per day and month, payment methods, most frequent faults, most used parts, average repair time, bay utilization, discounts, warranty, outstanding |
 </details>
 
 ---
@@ -543,6 +543,8 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Live bay map | `@stomp/rx-stomp` over `/ws`: snapshot on subscribe + `/topic` pushes kept in `BehaviorSubject`s, `combineLatest` of bays, counters and waiting queue, auto reconnect, "Live / Offline" indicator; the dashboard tables reload on every push |
 | Reception pages | Visits list with status tabs, live refresh, release / cancel (with reason) from the row menu; arrival form that finds a returning car by plate and fills the car and owner; car history with plate search (`debounceTime` + `distinctUntilChanged` + `switchMap` + autocomplete) |
 | Diagnostics pages | Inspections list by status; inspection page: record faults with parts from the catalog (warranty marked automatically), complete inspection, client approval per fault with the billing estimate, start and complete repair |
+| Warehouse pages | Spare parts with stock level bar and status tabs, receive delivery / write off / order from a supplier (offers with price and delivery days); supplier orders with receive and cancel |
+| Billing pages | Invoices and estimates with status tabs and totals, payment and prepayment dialog (cash, card, transfer; recorded only), PDF opened in a new tab; reports with Chart.js: revenue per day and month, payment methods, frequent faults, bay utilization, most used parts |
 | Tests | `npm test` (Vitest): auth service, guards, interceptors |
 
 ### Commit convention
