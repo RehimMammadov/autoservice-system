@@ -57,8 +57,10 @@ public class BillingNotifier {
         BillingDocumentCommand command = command(inspection, billable, "Reserved");
         inspection.setEstimateSentAt(Instant.now());
         eventPublisher.publishEvent(new BillingDispatch(RabbitQueues.BILLING_ESTIMATE, command));
-        eventPublisher.publishEvent(EstimateSentEvent.of(command.correlationId(), inspection.getVisitId(),
-                inspection.getId(), inspection.getTotalLaborHours(), command.parts().size()));
+        if (inspection.getStatus() == InspectionStatus.COMPLETED) {
+            eventPublisher.publishEvent(EstimateSentEvent.of(command.correlationId(), inspection.getVisitId(),
+                    inspection.getId(), inspection.getTotalLaborHours(), command.parts().size()));
+        }
         log.info("Estimate for visit {} sent to billing: {} work(s), {} part line(s)", inspection.getVisitId(),
                 command.works().size(), command.parts().size());
     }
@@ -79,7 +81,8 @@ public class BillingNotifier {
         List<BillingDocumentCommand.WorkItem> works = inspection.getFaultsByPriority().stream()
                 .map(fault -> new BillingDocumentCommand.WorkItem(fault.getId(), fault.getTitle(),
                         fault.getCategory(), fault.getPriority(), fault.getMechanic().getFullName(),
-                        fault.getLaborHours(), decision(fault.getApproval()), fault.getWarrantyVisitId()))
+                        fault.getLaborHours(), decision(fault.getApproval()), fault.getWarrantyVisitId(),
+                        fault.isOrdered()))
                 .toList();
         Map<String, String> names = partsFrom.stream()
                 .flatMap(fault -> fault.getParts().stream())

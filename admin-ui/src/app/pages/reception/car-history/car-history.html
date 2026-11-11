@@ -94,7 +94,7 @@
                 <thead>
                   <tr>
                     <th>Visit</th>
-                    <th>Complaint</th>
+                    <th>Reason</th>
                     <th>Mileage</th>
                     <th>Bay</th>
                     <th>Released</th>
@@ -110,7 +110,7 @@
                           <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
                         </span>
                       </td>
-                      <td class="wrap">{{ row.visit.complaint }}</td>
+                      <td class="wrap">{{ row.visit.reason }}</td>
                       <td>
                         @if (row.visit.mileage !== null) {
                           {{ row.visit.mileage | number }} km

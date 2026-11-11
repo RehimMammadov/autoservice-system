@@ -2,7 +2,15 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
-import { Car, CarHistory, Client, CreateVisitRequest, VisitDetails, VisitStatus } from './models';
+import {
+  Car,
+  CarHistory,
+  Client,
+  CreateVisitRequest,
+  ServiceWork,
+  VisitDetails,
+  VisitStatus,
+} from './models';
 
 const quiet = () => ({ context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true) });
 
@@ -40,6 +48,10 @@ export class ReceptionApi {
 
   carHistory(plate: string): Observable<CarHistory> {
     return this.http.get<CarHistory>(`/api/reception/cars/${encodeURIComponent(plate)}/history`, quiet());
+  }
+
+  serviceWorks(): Observable<ServiceWork[]> {
+    return this.http.get<ServiceWork[]>('/api/reception/service-works', quiet());
   }
 
   client(id: number): Observable<Client> {

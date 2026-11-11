@@ -10,14 +10,39 @@ export type VisitStatus =
   | 'REJECTED_BY_CLIENT'
   | 'CANCELLED';
 
+export type VisitType = 'REPAIR' | 'SERVICE';
+
+export interface VisitWorkPart {
+  category: PartCategory;
+  partNumber: string;
+  partName: string;
+  quantity: number;
+}
+
+export interface VisitWork {
+  code: string;
+  title: string;
+  category: Specialization;
+  laborHours: number;
+  parts: VisitWorkPart[];
+}
+
 export interface Visit {
   id: number;
   status: VisitStatus;
+  visitType: VisitType;
   queuePosition: number | null;
-  complaint: string;
+  complaint: string | null;
+  reason: string | null;
+  works: VisitWork[];
   mileage: number | null;
   arrivedAt: string;
   estimatedReadyAt: string | null;
+  paymentRequired: boolean;
+  paid: boolean;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
+  amountDue: number | null;
   clientName: string;
   clientPhone: string;
   plateNumber: string;
@@ -45,6 +70,7 @@ export interface InspectionSummary {
   id: number;
   visitId: number;
   plateNumber: string;
+  visitType: VisitType;
   status: InspectionStatus;
   inspectorName: string;
   startedAt: string;
@@ -102,7 +128,7 @@ export interface QueueEntry {
   brand: string;
   model: string;
   clientName: string;
-  complaint: string;
+  complaint: string | null;
   arrivedAt: string;
   waitingMinutes: number;
 }
@@ -173,7 +199,71 @@ export interface CreateVisitRequest {
     engineVolume: number | null;
     enginePower: number;
   };
-  complaint: string;
+  visitType: VisitType;
+  complaint: string | null;
+  works: OrderedWork[];
+}
+
+export interface OrderedWork {
+  code: string;
+  parts: { category: PartCategory; partNumber: string; partName: string; quantity: number }[];
+}
+
+export type PartCategory = string;
+export type PartGroup = string;
+
+export interface PartGroupInfo {
+  group: PartGroup;
+  label: string;
+  categories: { code: PartCategory; label: string }[];
+}
+
+export interface Supplier {
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  deliveryDays: number;
+  active: boolean;
+}
+
+export interface NewPartOrderRequest {
+  partNumber: string;
+  name: string;
+  category: PartCategory;
+  brand: string | null;
+  price: number;
+  supplierId: number;
+  quantity: number;
+  unitPrice: number | null;
+}
+
+export interface SparePartRequest {
+  partNumber: string;
+  name: string;
+  category: PartCategory;
+  brand: string | null;
+  supplierId: number | null;
+  purchasePrice: number | null;
+  price: number;
+  stockQuantity: number;
+  minStockLevel: number;
+  reorderQuantity: number;
+}
+
+export interface ServiceWorkSlot {
+  category: PartCategory;
+  label: string;
+  quantity: number;
+}
+
+export interface ServiceWork {
+  code: string;
+  title: string;
+  description: string | null;
+  category: Specialization;
+  laborHours: number;
+  parts: ServiceWorkSlot[];
 }
 
 export interface FaultPart {
@@ -192,6 +282,8 @@ export interface Fault {
   approval: ApprovalStatus;
   decidedAt: string | null;
   warrantyVisitId: number | null;
+  ordered: boolean;
+  workCode: string | null;
   mechanicId: number;
   mechanicName: string;
   parts: FaultPart[];
@@ -202,6 +294,7 @@ export interface Inspection {
   visitId: number;
   plateNumber: string;
   complaint: string;
+  visitType: VisitType;
   status: InspectionStatus;
   inspectorId: number;
   inspectorName: string;
@@ -231,6 +324,13 @@ export interface CatalogPart {
   id: number;
   partNumber: string;
   name: string;
+  group: PartGroup;
+  groupLabel: string;
+  category: PartCategory;
+  categoryLabel: string;
+  brand: string | null;
+  supplierId: number | null;
+  supplierName: string | null;
   price: number;
   availableQuantity: number;
 }
@@ -239,6 +339,13 @@ export interface StockPart {
   id: number;
   partNumber: string;
   name: string;
+  group: PartGroup;
+  groupLabel: string;
+  category: PartCategory;
+  categoryLabel: string;
+  brand: string | null;
+  supplierId: number | null;
+  supplierName: string | null;
   price: number;
   stockQuantity: number;
   reservedQuantity: number;
@@ -246,6 +353,7 @@ export interface StockPart {
   minStockLevel: number;
   reorderQuantity: number;
   lowStock: boolean;
+  orderedQuantity: number;
   updatedAt: string;
 }
 

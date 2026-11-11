@@ -11,6 +11,7 @@ import { remote } from '../../../core/api/remote';
 import { ConfirmResult, confirmAction } from '../../../core/ui/confirm-dialog';
 import { StatusView, humanize } from '../../../core/ui/labels';
 import { Notifier } from '../../../core/ui/notifier';
+import { NewOrderDialog } from '../new-order-dialog';
 
 interface OrderTab {
   key: string;
@@ -72,6 +73,18 @@ export class OrdersPage {
         urgent: order.reason === 'CUSTOMER_WAITING',
       }));
   });
+
+  protected newOrder(): void {
+    this.dialog
+      .open<NewOrderDialog, void, SupplierOrder>(NewOrderDialog, { width: '640px', maxWidth: 'calc(100vw - 32px)' })
+      .afterClosed()
+      .pipe(filter((order): order is SupplierOrder => !!order))
+      .subscribe((order) => {
+        this.notifier.success(`Order #${order.id}: ${order.quantity} × ${order.partName} from ${order.supplierName}`);
+        this.activeTab.set('open');
+        this.reload$.next();
+      });
+  }
 
   protected deliver(order: SupplierOrder): void {
     this.act(

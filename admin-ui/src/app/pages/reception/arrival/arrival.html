@@ -132,7 +132,8 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Phone</mat-label>
-      <input matInput formControlName="phone" autocomplete="tel" placeholder="+994501234567" />
+      <input matInput formControlName="phone" type="tel" autocomplete="tel" placeholder="+994501234567" />
+      <mat-hint>Local number gets +994 automatically, start with + for another country</mat-hint>
       @if (client.phone.hasError('pattern')) {
         <mat-error>7-15 digits, optionally starting with +</mat-error>
       } @else if (client.phone.hasError('required')) {
@@ -149,13 +150,129 @@
     </mat-form-field>
   </div>
 
-  <h3 class="section-title"><mat-icon>report</mat-icon>Complaint</h3>
+  <h3 class="section-title"><mat-icon>assignment</mat-icon>Reason for the visit</h3>
+  <mat-button-toggle-group
+    formControlName="visitType"
+    class="visit-type"
+    aria-label="Visit type"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="REPAIR">
+      <mat-icon>report</mat-icon>
+      Repair · client has a complaint
+    </mat-button-toggle>
+    <mat-button-toggle value="SERVICE">
+      <mat-icon>oil_barrel</mat-icon>
+      Service · routine works
+    </mat-button-toggle>
+  </mat-button-toggle-group>
+
+  @if (visitType() === 'SERVICE') {
+    <p class="muted type-hint">
+      Choose the works the client orders. For every work pick the brand and the product: the parts are put on hold
+      and the works are approved in advance, the mechanic can still add faults found during the inspection.
+    </p>
+
+    @if (submitted() && works.hasError('required')) {
+      <p class="notice notice-error" role="alert"><mat-icon>error</mat-icon>Choose at least one service work</p>
+    }
+
+    <ul class="works">
+      @for (work of catalog(); track work.code) {
+        <li class="work" [class.selected]="isSelected(work.code)">
+          <mat-checkbox [checked]="isSelected(work.code)" (change)="toggleWork(work, $event.checked)">
+            <span class="work-title">{{ work.title }}</span>
+          </mat-checkbox>
+          <span class="work-meta">
+            {{ work.laborHours }} h · {{ humanize(work.category) }}
+            @if (work.description) {
+              <small class="muted">{{ work.description }}</small>
+            }
+          </span>
+
+          @if (workGroup(work.code); as group) {
+            @if (group.controls.slots.length) {
+              <div class="slots">
+                @for (slot of group.controls.slots.controls; track slot) {
+                  <div class="slot" [formGroup]="slot">
+                    <span class="slot-label">{{ slot.controls.label.value }}</span>
+                    @if (loaded(slot.controls.category.value)) {
+                      <mat-form-field appearance="outline" class="brand">
+                        <mat-label>Brand</mat-label>
+                        <mat-select formControlName="brand" (selectionChange)="brandChanged(slot)">
+                          @for (brand of brands(slot.controls.category.value); track brand) {
+                            <mat-option [value]="brand">{{ brand }}</mat-option>
+                          } @empty {
+                            <mat-option disabled>No products in this category</mat-option>
+                          }
+                        </mat-select>
+                        @if (slot.controls.brand.hasError('required')) {
+                          <mat-error>Choose a brand</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="product">
+                        <mat-label>Product</mat-label>
+                        <mat-select formControlName="partNumber">
+                          @for (
+                            item of productsOf(slot.controls.category.value, slot.controls.brand.value);
+                            track item.id
+                          ) {
+                            <mat-option [value]="item.partNumber">
+                              {{ item.name }} · {{ item.price | number: '1.2-2' }}
+                              @if (item.availableQuantity > 0) {
+                                ({{ item.availableQuantity }} in stock)
+                              } @else {
+                                (out of stock, will be ordered)
+                              }
+                            </mat-option>
+                          } @empty {
+                            <mat-option disabled>Choose a brand first</mat-option>
+                          }
+                        </mat-select>
+                        @if (slot.controls.partNumber.hasError('required')) {
+                          <mat-error>Choose a product</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="qty">
+                        <mat-label>Qty</mat-label>
+                        <input matInput type="number" min="1" max="20" formControlName="quantity" />
+                        @if (slot.controls.quantity.invalid) {
+                          <mat-error>1 - 20</mat-error>
+                        }
+                      </mat-form-field>
+                    } @else {
+                      <span class="muted">Loading products...</span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          }
+        </li>
+      } @empty {
+        <li class="muted">The service works catalog is not available.</li>
+      }
+    </ul>
+
+    @if (summary().count) {
+      <p class="notice" role="status">
+        <mat-icon>receipt_long</mat-icon>
+        <span>
+          {{ summary().count }} work(s) · {{ summary().hours | number: '1.0-2' }} h of labor ·
+          parts {{ summary().parts | number: '1.2-2' }}
+        </span>
+      </p>
+    }
+  }
+
   <mat-form-field appearance="outline" class="full">
-    <mat-label>What does the client report?</mat-label>
+    <mat-label>
+      {{ visitType() === 'SERVICE' ? 'Note from the client (optional)' : 'What does the client report?' }}
+    </mat-label>
     <textarea matInput formControlName="complaint" rows="3" maxlength="500"></textarea>
     <mat-hint align="end">{{ form.controls.complaint.value.length }}/500</mat-hint>
     @if (form.controls.complaint.hasError('required')) {
-      <mat-error>Complaint is required</mat-error>
+      <mat-error>Complaint is required for a repair</mat-error>
     }
   </mat-form-field>
 

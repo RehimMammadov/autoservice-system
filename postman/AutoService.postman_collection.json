@@ -1,0 +1,3192 @@
+{
+  "info": {
+    "name": "AutoService Management System",
+    "description": "All REST endpoints of the AutoService microservices.\n\nVariables: baseUrl = reception (8081), diagnosticsUrl (8082), partsUrl (8083), billingUrl (8084), gatewayUrl (8080).\nCalls to the services go directly to their ports; the Gateway and Auth folders go through the gateway with JWT.\nPut the passwords from .env into the collection variables (Current value), run Auth / Login Admin, the token is saved automatically.\nRequests that create something save its id (visitId, inspectionId, faultId, partId, supplierId, orderId, invoiceId, bayId, mechanicId).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Reception",
+      "item": [
+        {
+          "name": "Visits",
+          "item": [
+            {
+              "name": "Register Car Arrival (Repair)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits"
+                  ]
+                },
+                "description": "Client comes with a complaint. Publishes CarArrived to Kafka; the car gets a free bay or joins the queue.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"client\": {\n    \"fullName\": \"Rustam Gasanov\",\n    \"phone\": \"+994501234567\",\n    \"email\": \"gasanov@example.com\"\n  },\n  \"car\": {\n    \"plateNumber\": \"99-KC-048\",\n    \"vin\": \"CNLUE34749A57HB12\",\n    \"brand\": \"Kia\",\n    \"model\": \"K5\",\n    \"manufactureYear\": 2021,\n    \"mileage\": 115000,\n    \"fuelType\": \"PETROL\",\n    \"engineVolume\": 1.6,\n    \"enginePower\": 132\n  },\n  \"visitType\": \"REPAIR\",\n  \"complaint\": \"Squeak when braking\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('visitId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Register Car Arrival (Service)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits"
+                  ]
+                },
+                "description": "Routine works from the catalog, no complaint needed. One product per part slot of every work. Works are approved in advance.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"client\": {\n    \"fullName\": \"Nigar Huseynova\",\n    \"phone\": \"+994552223344\",\n    \"email\": null\n  },\n  \"car\": {\n    \"plateNumber\": \"77-SV-021\",\n    \"vin\": \"WVWZZZ1KZ6W123456\",\n    \"brand\": \"Volkswagen\",\n    \"model\": \"Golf\",\n    \"manufactureYear\": 2018,\n    \"mileage\": 91000,\n    \"fuelType\": \"PETROL\",\n    \"engineVolume\": 1.4,\n    \"enginePower\": 150\n  },\n  \"visitType\": \"SERVICE\",\n  \"complaint\": \"Use only Castrol oil\",\n  \"works\": [\n    {\n      \"code\": \"OIL_CHANGE\",\n      \"parts\": [\n        {\n          \"category\": \"ENGINE_OIL\",\n          \"partNumber\": \"OIL-CAS-EDGE-530\",\n          \"partName\": \"Castrol EDGE 5W-30, 4 L\",\n          \"quantity\": 2\n        },\n        {\n          \"category\": \"OIL_FILTER\",\n          \"partNumber\": \"FLT-OIL-MAH-OC90\",\n          \"partName\": \"Mahle OC 90 oil filter\"\n        }\n      ]\n    },\n    {\n      \"code\": \"SPARK_PLUGS\",\n      \"parts\": [\n        {\n          \"category\": \"SPARK_PLUG\",\n          \"partNumber\": \"SPK-NGK-IRIX\",\n          \"partName\": \"NGK Iridium IX spark plug\"\n        }\n      ]\n    },\n    {\n      \"code\": \"WHEEL_ALIGNMENT\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('visitId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Car Visits",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Car Visits By Status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits?status=WAITING_INSPECTION",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "WAITING_INSPECTION"
+                    },
+                    {
+                      "key": "status",
+                      "value": "READY",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "WAITING_PARTS",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Car Visit By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits/{{visitId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits",
+                    "{{visitId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cancel Car Visit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits/{{visitId}}/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits",
+                    "{{visitId}}",
+                    "cancel"
+                  ]
+                },
+                "description": "Only before the inspection starts.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client did not want to wait\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Car Release",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/visits/{{visitId}}/release",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "visits",
+                    "{{visitId}}",
+                    "release"
+                  ]
+                },
+                "description": "READY or REJECTED_BY_CLIENT. A car with done works is released only after the invoice is fully paid (409 otherwise)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Service Works",
+          "item": [
+            {
+              "name": "Get Service Works Catalog",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/service-works",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "service-works"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Queue",
+          "item": [
+            {
+              "name": "Waiting Queue",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/queue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "queue"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Cars",
+          "item": [
+            {
+              "name": "Search Cars By Plate",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars?plate=77",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars"
+                  ],
+                  "query": [
+                    {
+                      "key": "plate",
+                      "value": "77"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cars In Service",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/in-service",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "in-service"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Car History",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/77-SV-021/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "77-SV-021",
+                    "history"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Clients",
+          "item": [
+            {
+              "name": "List Clients",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/clients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "clients"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Client By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/clients/1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "clients",
+                    "1"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Service Bays",
+          "item": [
+            {
+              "name": "Get Bays",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays?status=FREE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "FREE"
+                    },
+                    {
+                      "key": "status",
+                      "value": "OCCUPIED",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "OUT_OF_SERVICE",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Bay By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays/{{bayId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays",
+                    "{{bayId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Bay",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bay 21\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('bayId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Rename Bay",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays/{{bayId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays",
+                    "{{bayId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bay 21 (Tires)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change Bay Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays/{{bayId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays",
+                    "{{bayId}}",
+                    "status"
+                  ]
+                },
+                "description": "FREE or OUT_OF_SERVICE; OCCUPIED is set by the system.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"OUT_OF_SERVICE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Bay",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/bays/{{bayId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "bays",
+                    "{{bayId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Live Board",
+          "item": [
+            {
+              "name": "Live Board Snapshot",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/live-board",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "live-board"
+                  ]
+                },
+                "description": "Bay map + cars-in-service counter. Live updates: WebSocket STOMP /ws?access_token=..., topics /topic/bays and /topic/cars-in-service."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Health & Docs",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/actuator/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/actuator/health/liveness",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "liveness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/actuator/health/readiness",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "readiness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "OpenApi Json",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v3/api-docs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Diagnostics",
+      "item": [
+        {
+          "name": "Mechanics",
+          "item": [
+            {
+              "name": "Get Mechanics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/mechanics",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "mechanics"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Mechanics By Specialization",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/mechanics?specialization=ENGINE",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "mechanics"
+                  ],
+                  "query": [
+                    {
+                      "key": "specialization",
+                      "value": "ENGINE"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Mechanic By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/mechanics/{{mechanicId}}",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "mechanics",
+                    "{{mechanicId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Hire Mechanic",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/mechanics",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "mechanics"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Nijat Karimov\",\n  \"specialization\": \"BODY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('mechanicId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Change Mechanic Active",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/mechanics/{{mechanicId}}/active",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "mechanics",
+                    "{{mechanicId}}",
+                    "active"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Inspections",
+          "item": [
+            {
+              "name": "Start Inspection",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections"
+                  ]
+                },
+                "description": "Normally not needed: the inspection starts automatically when the car takes a bay.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"visitId\": 99,\n  \"plateNumber\": \"90-BM-505\",\n  \"complaint\": \"Engine overheating\",\n  \"specialization\": \"ENGINE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Inspections",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Inspections By Status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections?status=IN_PROGRESS",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "IN_PROGRESS"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Inspection By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections/{{inspectionId}}",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections",
+                    "{{inspectionId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add Fault",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections/{{inspectionId}}/faults",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections",
+                    "{{inspectionId}}",
+                    "faults"
+                  ]
+                },
+                "description": "category: ENGINE, ELECTRICAL, SUSPENSION, BODY. priority: CRITICAL, RECOMMENDED, CAN_WAIT.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Brake pads worn\",\n  \"description\": \"Front brake pads are worn, 2 mm left\",\n  \"category\": \"SUSPENSION\",\n  \"priority\": \"CRITICAL\",\n  \"laborHours\": 1.5,\n  \"parts\": [\n    {\n      \"partNumber\": \"BRK-PAD-001\",\n      \"partName\": \"Brake pads, front set\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('faultId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Remove Fault",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections/{{inspectionId}}/faults/{{faultId}}",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections",
+                    "{{inspectionId}}",
+                    "faults",
+                    "{{faultId}}"
+                  ]
+                },
+                "description": "Works ordered at reception cannot be removed (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Complete Inspection",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections/{{inspectionId}}/complete",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections",
+                    "{{inspectionId}}",
+                    "complete"
+                  ]
+                },
+                "description": "Parts on hold (RabbitMQ), estimate to billing (RabbitMQ), DiagnosisCompleted (Kafka). Only ordered works: approved automatically."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Visit Diagnostics",
+          "item": [
+            {
+              "name": "Get Visit Inspection",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/{{visitId}}/inspection",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "{{visitId}}",
+                    "inspection"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('inspectionId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Visit Faults",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/{{visitId}}/faults",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "{{visitId}}",
+                    "faults"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Client Approval",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/{{visitId}}/approval",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "{{visitId}}",
+                    "approval"
+                  ]
+                },
+                "description": "A decision for every pending fault. Rejected parts go back to stock.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decisions\": [\n    {\n      \"faultId\": {{faultId}},\n      \"approved\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Start Repair",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/{{visitId}}/status",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "{{visitId}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_REPAIR\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Complete Repair",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/{{visitId}}/status",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "{{visitId}}",
+                    "status"
+                  ]
+                },
+                "description": "Parts consumed, final invoice requested, car READY.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"REPAIRED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Health & Docs",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/actuator/health",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/actuator/health/liveness",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "liveness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/actuator/health/readiness",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "readiness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "OpenApi Json",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/v3/api-docs",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Parts",
+      "item": [
+        {
+          "name": "Spare Parts",
+          "item": [
+            {
+              "name": "Part Offers",
+              "item": [
+                {
+                  "name": "Get Part Offers",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/suppliers",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "suppliers"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Save Part Offer",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/suppliers",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "suppliers"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"supplierId\": {{supplierId}},\n  \"price\": 11.5,\n  \"deliveryDays\": 1\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Delete Part Offer",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/suppliers/{{supplierId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "suppliers",
+                        "{{supplierId}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Analogs",
+              "item": [
+                {
+                  "name": "Get Analogs",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/analogs",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "analogs"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Add Analog",
+                  "request": {
+                    "method": "POST",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/analogs/{{analogId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "analogs",
+                        "{{analogId}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Remove Analog",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/{{partId}}/analogs/{{analogId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "{{partId}}",
+                        "analogs",
+                        "{{analogId}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Get Parts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts"
+                  ]
+                },
+                "description": "Includes orderedQuantity: units on open supplier orders."
+              },
+              "response": []
+            },
+            {
+              "name": "Get Parts By Category",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts?group=BRAKES",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts"
+                  ],
+                  "query": [
+                    {
+                      "key": "group",
+                      "value": "BRAKES"
+                    },
+                    {
+                      "key": "group",
+                      "value": "OILS_FLUIDS",
+                      "disabled": true
+                    },
+                    {
+                      "key": "group",
+                      "value": "FILTERS",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Parts By Subcategory And Brand",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts?category=ENGINE_OIL&brand=Castrol",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "ENGINE_OIL"
+                    },
+                    {
+                      "key": "brand",
+                      "value": "Castrol"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/categories",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "categories"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Part By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/{{partId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "{{partId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Part By Part Number",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/number/OIL-CAS-EDGE-530",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "number",
+                    "OIL-CAS-EDGE-530"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Low Stock",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/low-stock",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "low-stock"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add Part",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts"
+                  ]
+                },
+                "description": "With a supplier, its offer is saved too (purchasePrice, default 75% of price).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"partNumber\": \"WPR-BLD-011\",\n  \"name\": \"Wiper blade set\",\n  \"category\": \"WIPERS_WASHERS\",\n  \"brand\": \"Bosch\",\n  \"supplierId\": {{supplierId}},\n  \"purchasePrice\": 21,\n  \"price\": 28,\n  \"stockQuantity\": 15,\n  \"minStockLevel\": 4,\n  \"reorderQuantity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('partId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Change Part",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/{{partId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "{{partId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"partNumber\": \"WPR-BLD-011\",\n  \"name\": \"Wiper blade set, 600 mm\",\n  \"category\": \"WIPERS_WASHERS\",\n  \"brand\": \"Bosch\",\n  \"supplierId\": {{supplierId}},\n  \"purchasePrice\": 21,\n  \"price\": 30,\n  \"stockQuantity\": 15,\n  \"minStockLevel\": 4,\n  \"reorderQuantity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change Stock (Delivery)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/{{partId}}/stock",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "{{partId}}",
+                    "stock"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Change Stock (Write Off)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/{{partId}}/stock",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "{{partId}}",
+                    "stock"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": -1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Part",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/{{partId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "{{partId}}"
+                  ]
+                },
+                "description": "Only a part that is not reserved."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Reservations",
+          "item": [
+            {
+              "name": "Get Reservations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/reservations",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "reservations"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Reservations By Status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/reservations?status=RESERVED",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "reservations"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "RESERVED"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Visit Reservation",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/reservations/visit/{{visitId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "reservations",
+                    "visit",
+                    "{{visitId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Suppliers",
+          "item": [
+            {
+              "name": "Supplier Orders",
+              "item": [
+                {
+                  "name": "Get Supplier Orders",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders?status=ORDERED",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "ORDERED"
+                        },
+                        {
+                          "key": "status",
+                          "value": "DELIVERED",
+                          "disabled": true
+                        },
+                        {
+                          "key": "status",
+                          "value": "CANCELLED",
+                          "disabled": true
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get Supplier Order",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders/{{orderId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders",
+                        "{{orderId}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Create Supplier Order",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders"
+                      ]
+                    },
+                    "description": "Existing part. supplierId empty = cheapest supplier; any active supplier can be chosen (its offer is saved with unitPrice).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"partId\": {{partId}},\n  \"quantity\": 5,\n  \"supplierId\": {{supplierId}},\n  \"unitPrice\": 20\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": [],
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "if (pm.response.code < 300) {",
+                          "  const body = pm.response.json();",
+                          "  pm.collectionVariables.set('orderId', body.id);",
+                          "}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Order New Part",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders/new-part",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders",
+                        "new-part"
+                      ]
+                    },
+                    "description": "Part that is not in the list yet: added with zero stock, shown as ordered, stock grows on deliver.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"partNumber\": \"24-186735\",\n  \"name\": \"Bilstein B8 rear shock absorber\",\n  \"category\": \"SHOCK_ABSORBERS\",\n  \"brand\": \"Bilstein\",\n  \"price\": 480,\n  \"supplierId\": {{supplierId}},\n  \"quantity\": 2,\n  \"unitPrice\": 360\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": [],
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "if (pm.response.code < 300) {",
+                          "  const body = pm.response.json();",
+                          "  pm.collectionVariables.set('orderId', body.id);",
+                          "}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Deliver Supplier Order",
+                  "request": {
+                    "method": "POST",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders/{{orderId}}/deliver",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders",
+                        "{{orderId}}",
+                        "deliver"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Cancel Supplier Order",
+                  "request": {
+                    "method": "POST",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/supplier-orders/{{orderId}}/cancel",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "supplier-orders",
+                        "{{orderId}}",
+                        "cancel"
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Get Suppliers",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/suppliers",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "suppliers"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Supplier",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/suppliers/{{supplierId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "suppliers",
+                    "{{supplierId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add New Supplier",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/suppliers",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "suppliers"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bosch Azerbaijan\",\n  \"phone\": \"+994124000000\",\n  \"email\": \"orders@example.az\",\n  \"deliveryDays\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('supplierId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update Supplier",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{partsUrl}}/api/parts/suppliers/{{supplierId}}",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "parts",
+                    "suppliers",
+                    "{{supplierId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bosch Azerbaijan\",\n  \"phone\": \"+994124000000\",\n  \"email\": \"orders@example.az\",\n  \"deliveryDays\": 3,\n  \"active\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Health & Docs",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/actuator/health",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/actuator/health/liveness",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "liveness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/actuator/health/readiness",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "readiness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "OpenApi Json",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{partsUrl}}/v3/api-docs",
+                  "host": [
+                    "{{partsUrl}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "item": [
+        {
+          "name": "Estimates",
+          "item": [
+            {
+              "name": "Get Estimates",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/estimates",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "estimates"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Visit Estimate",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/estimates/{{visitId}}",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "estimates",
+                    "{{visitId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Prepay Estimate",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/estimates/{{visitId}}/prepay",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "estimates",
+                    "{{visitId}}",
+                    "prepay"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 162.5,\n  \"method\": \"CARD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Estimate PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/estimates/{{visitId}}/pdf",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "estimates",
+                    "{{visitId}}",
+                    "pdf"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Invoices",
+          "item": [
+            {
+              "name": "Get Invoices",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices?status=UNPAID",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "UNPAID"
+                    },
+                    {
+                      "key": "status",
+                      "value": "PARTIALLY_PAID",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "PAID",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Visit Invoice",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices/{{visitId}}",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices",
+                    "{{visitId}}"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('invoiceId', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pay Invoice",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices/{{invoiceId}}/pay",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices",
+                    "{{invoiceId}}",
+                    "pay"
+                  ]
+                },
+                "description": "CASH, CARD or TRANSFER; partial payments allowed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100,\n  \"method\": \"CASH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Invoice PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices/{{visitId}}/pdf",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices",
+                    "{{visitId}}",
+                    "pdf"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Reports",
+          "item": [
+            {
+              "name": "Get Report (Last 30 Days)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/reports",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "reports"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Report For Period",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/reports?from=2026-11-01&to=2026-11-30",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-11-01"
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-11-30"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Dead Letters",
+          "item": [
+            {
+              "name": "Get Dead Letters",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/dead-letters",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "dead-letters"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Replay Estimate DLQ",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/dead-letters/billing.estimate.queue/replay?limit=10",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "dead-letters",
+                    "billing.estimate.queue",
+                    "replay"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Replay Invoice DLQ",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/dead-letters/billing.invoice.queue/replay?limit=10",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "dead-letters",
+                    "billing.invoice.queue",
+                    "replay"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Health & Docs",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/actuator/health",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/actuator/health/liveness",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "liveness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/actuator/health/readiness",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "readiness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "OpenApi Json",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/v3/api-docs",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login Mechanic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "JWT for the MECHANIC role, saved to {{token}} for the other requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"mechanic\",\n  \"password\": \"{{mechanicPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Warehouse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "JWT for the WAREHOUSE role, saved to {{token}} for the other requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"warehouse\",\n  \"password\": \"{{warehousePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Cashier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "JWT for the CASHIER role, saved to {{token}} for the other requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cashier\",\n  \"password\": \"{{cashierPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "JWT for the ADMIN role, saved to {{token}} for the other requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/me",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway Routes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/actuator/gateway/routes",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "gateway",
+                "routes"
+              ]
+            },
+            "description": "ADMIN only."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Gateway",
+      "description": "Role checks through the API gateway (port 8080). Log in with the role named in the request first.",
+      "item": [
+        {
+          "name": "Visits Via Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/reception/visits",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "reception",
+                "visits"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cashier Creates Part",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/parts",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "parts"
+              ]
+            },
+            "description": "Run \"Login Cashier\" first: expected 403, cashiers cannot change the warehouse.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partNumber\": \"WPR-BLD-099\",\n  \"name\": \"Wiper blade set\",\n  \"category\": \"WIPERS_WASHERS\",\n  \"brand\": \"Bosch\",\n  \"supplierId\": {{supplierId}},\n  \"purchasePrice\": 21,\n  \"price\": 28,\n  \"stockQuantity\": 15,\n  \"minStockLevel\": 4,\n  \"reorderQuantity\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mechanic Reads Invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/billing/invoices",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "Run \"Login Mechanic\" first: expected 403, mechanics cannot see billing."
+          },
+          "response": []
+        },
+        {
+          "name": "Dead Letters Via Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/billing/dead-letters",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "dead-letters"
+              ]
+            },
+            "description": "ADMIN only."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "diagnosticsUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "partsUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "billingUrl",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "mechanicPassword",
+      "value": ""
+    },
+    {
+      "key": "warehousePassword",
+      "value": ""
+    },
+    {
+      "key": "cashierPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "visitId",
+      "value": "1"
+    },
+    {
+      "key": "inspectionId",
+      "value": "1"
+    },
+    {
+      "key": "faultId",
+      "value": "1"
+    },
+    {
+      "key": "bayId",
+      "value": "1"
+    },
+    {
+      "key": "mechanicId",
+      "value": "1"
+    },
+    {
+      "key": "partId",
+      "value": "1"
+    },
+    {
+      "key": "analogId",
+      "value": "2"
+    },
+    {
+      "key": "supplierId",
+      "value": "1"
+    },
+    {
+      "key": "orderId",
+      "value": "1"
+    },
+    {
+      "key": "invoiceId",
+      "value": "1"
+    }
+  ]
+}

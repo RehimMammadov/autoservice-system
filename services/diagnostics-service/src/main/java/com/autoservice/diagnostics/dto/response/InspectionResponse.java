@@ -1,5 +1,6 @@
 package com.autoservice.diagnostics.dto.response;
 
+import com.autoservice.common.model.VisitType;
 import com.autoservice.diagnostics.model.InspectionStatus;
 import com.autoservice.diagnostics.model.PartsStatus;
 
@@ -12,6 +13,7 @@ public record InspectionResponse(
         Long visitId,
         String plateNumber,
         String complaint,
+        VisitType visitType,
         InspectionStatus status,
         Long inspectorId,
         String inspectorName,

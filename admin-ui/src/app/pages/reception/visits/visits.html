@@ -70,7 +70,12 @@
               <tr class="clickable" (click)="openHistory(row.visit)">
                 <td>
                   <span class="row-text">
-                    <strong>#{{ row.visit.id }}</strong>
+                    <strong>
+                      #{{ row.visit.id }}
+                      @if (row.visit.visitType === 'SERVICE') {
+                        <span class="badge badge-primary type" [title]="row.visit.reason ?? ''">Service</span>
+                      }
+                    </strong>
                     <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
                   </span>
                 </td>
@@ -110,6 +115,30 @@
                   @if (busyVisit() === row.visit.id) {
                     <mat-spinner diameter="20" />
                   } @else {
+                    @if (canRelease() && row.releasable) {
+                      <button
+                        mat-flat-button
+                        type="button"
+                        class="release-button"
+                        (click)="release(row.visit)"
+                        [attr.aria-label]="'Release ' + row.visit.plateNumber"
+                      >
+                        <mat-icon>key</mat-icon>
+                        Release
+                      </button>
+                    } @else if (row.awaitingPayment) {
+                      <span
+                        class="badge badge-warning awaiting-payment"
+                        [title]="row.visit.invoiceNumber ? row.visit.invoiceNumber + ' is not paid yet' : 'Invoice is being issued'"
+                      >
+                        <mat-icon>payments</mat-icon>
+                        @if (row.visit.amountDue !== null) {
+                          Due {{ row.visit.amountDue | number: '1.2-2' }}
+                        } @else {
+                          Awaiting invoice
+                        }
+                      </span>
+                    }
                     <button
                       mat-icon-button
                       type="button"
@@ -127,12 +156,6 @@
                         <button mat-menu-item type="button" (click)="openInspection(row.visit)">
                           <mat-icon>fact_check</mat-icon>
                           <span>Inspection</span>
-                        </button>
-                      }
-                      @if (canRelease() && row.releasable) {
-                        <button mat-menu-item type="button" (click)="release(row.visit)">
-                          <mat-icon>key</mat-icon>
-                          <span>Release car</span>
                         </button>
                       }
                       @if (canCancel() && row.cancellable) {

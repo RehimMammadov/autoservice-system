@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal, viewChild } from '@angular/core';
 import {
   FormArray,
   FormControl,
   FormGroup,
+  FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -199,6 +200,7 @@ export class FaultForm {
   protected readonly humanize = humanize;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly formDirective = viewChild.required(FormGroupDirective);
 
   protected readonly form = this.fb.group({
     title: ['', [Validators.required, Validators.maxLength(150)]],
@@ -250,8 +252,14 @@ export class FaultForm {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (fault) => {
-          this.form.reset();
           this.parts.clear();
+          this.formDirective().resetForm({
+            title: '',
+            description: '',
+            category: value.category,
+            priority: 'RECOMMENDED',
+            laborHours: 1,
+          });
           this.added.emit(fault);
         },
         error: (error: HttpErrorResponse) => this.error.set(errorMessage(error)),

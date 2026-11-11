@@ -31,6 +31,14 @@ public class KafkaConfig {
     }
 
     @Bean
+    public NewTopic billingEventsTopic() {
+        return TopicBuilder.name(KafkaTopics.BILLING_EVENTS)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
     public ProducerFactory<String, DomainEvent> domainEventProducerFactory(KafkaProperties properties,
                                                                          SslBundles sslBundles,
                                                                          ObjectMapper objectMapper) {

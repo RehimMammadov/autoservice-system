@@ -18,6 +18,8 @@ public record FaultResponse(
         ApprovalStatus approval,
         Instant decidedAt,
         Long warrantyVisitId,
+        boolean ordered,
+        String workCode,
         Long mechanicId,
         String mechanicName,
         List<FaultPartResponse> parts
