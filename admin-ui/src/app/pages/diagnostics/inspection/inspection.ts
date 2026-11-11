@@ -148,8 +148,9 @@ export class InspectionPage {
   }
 
   protected decided(inspection: Inspection): void {
-    const approved = inspection.faults.filter((fault) => fault.approval === 'APPROVED').length;
-    this.notifier.success(`Client decision saved: ${approved} of ${inspection.faults.length} approved`);
+    const decided = inspection.faults.filter((fault) => !fault.ordered);
+    const approved = decided.filter((fault) => fault.approval === 'APPROVED').length;
+    this.notifier.success(`Client decision saved: ${approved} of ${decided.length} approved`);
     this.reload$.next();
   }
 
@@ -167,11 +168,18 @@ export class InspectionPage {
   protected complete(inspection: Inspection): void {
     this.confirm(
       'Complete the inspection?',
-      `${inspection.faultCount} fault(s), ${inspection.totalLaborHours} h of labor. Parts are put on hold and the estimate is sent to billing.`,
+      this.completeMessage(inspection),
       'Complete inspection',
     )
       .pipe(switchMap(() => this.run(this.api.complete(inspection.id))))
       .subscribe(() => this.done('Inspection completed, estimate sent to the client'));
+  }
+
+  private completeMessage(inspection: Inspection): string {
+    const total = `${inspection.faultCount} item(s), ${inspection.totalLaborHours} h of labor. Parts are put on hold and the estimate is sent to billing.`;
+    return inspection.faults.every((fault) => fault.ordered)
+      ? `${total} Only works ordered by the client: the estimate is approved automatically.`
+      : total;
   }
 
   protected repair(inspection: Inspection, stage: RepairStage): void {

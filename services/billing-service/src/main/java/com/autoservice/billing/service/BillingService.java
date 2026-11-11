@@ -19,8 +19,12 @@ import com.autoservice.billing.repository.PaymentRepository;
 import com.autoservice.billing.repository.ProcessedCommandRepository;
 import com.autoservice.common.command.BillingDocumentCommand;
 import com.autoservice.common.command.BillingDocumentCommand.Decision;
+import com.autoservice.common.event.billing.InvoiceStatusChangedEvent;
+import com.autoservice.common.messaging.MessageHeaders;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +40,8 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class BillingService {
 
+    public static final String ORDERED_BY_CLIENT = "Ordered by client";
+
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final BillingDocumentRepository documentRepository;
@@ -43,6 +49,7 @@ public class BillingService {
     private final ProcessedCommandRepository processedCommandRepository;
     private final BillingProperties properties;
     private final BillingMapper billingMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void issue(DocumentKind kind, BillingDocumentCommand command) {
@@ -73,6 +80,9 @@ public class BillingService {
             applyPrepayment(document);
         }
         documentRepository.save(document);
+        if (kind == DocumentKind.INVOICE) {
+            publishInvoiceStatus(document);
+        }
         log.info("{} {} for visit {} ({}): subtotal {}, discount {}% = {}, warranty covers {}, total {} {}{}", kind,
                 document.getNumber(), document.getVisitId(), document.getPlateNumber(), document.getSubtotal(),
                 document.getDiscountPercent(), document.getDiscountAmount(), document.getWarrantyAmount(),
@@ -110,7 +120,14 @@ public class BillingService {
         log.info("Payment {} {} by {} for invoice {} (visit {}): paid {}, due {}, {}", amount, invoice.getCurrency(),
                 request.method(), invoice.getNumber(), invoice.getVisitId(), invoice.getPaidAmount(),
                 invoice.getAmountDue(), invoice.getStatus());
+        publishInvoiceStatus(invoice);
         return response(invoice);
+    }
+
+    private void publishInvoiceStatus(BillingDocument invoice) {
+        eventPublisher.publishEvent(InvoiceStatusChangedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                invoice.getVisitId(), invoice.getNumber(), invoice.getStatus().name(), invoice.getTotal(),
+                invoice.getAmountDue(), invoice.getCurrency()));
     }
 
     @Transactional(readOnly = true)
@@ -228,11 +245,12 @@ public class BillingService {
                 warrantyTotal = warrantyTotal.add(value);
             }
             lines.add(new BillingLine(LineType.WORK, "FAULT-" + work.faultId(), work.title(),
-                    work.priority() + " · " + work.category() + " · " + work.mechanic(), work.laborHours(),
+                    (work.ordered() ? "SERVICE" : work.priority()) + " · " + work.category() + " · "
+                            + work.mechanic(), work.laborHours(),
                     properties.laborRate(), charged ? value : money(BigDecimal.ZERO), charged,
                     selected && work.warranty(),
                     selected && work.warranty() ? "Warranty, visit #" + work.warrantyVisitId()
-                            : decisionNote(work.decision())));
+                            : work.ordered() ? ORDERED_BY_CLIENT : decisionNote(work.decision())));
         }
         BigDecimal partsTotal = BigDecimal.ZERO;
         for (BillingDocumentCommand.PartItem part : command.parts()) {

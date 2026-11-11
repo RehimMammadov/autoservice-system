@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -54,6 +54,7 @@ export const VISIT_TABS: VisitTab[] = [
   selector: 'app-visits',
   imports: [
     DatePipe,
+    DecimalPipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -116,7 +117,8 @@ export class VisitsPage {
         color: avatarColor(visit.clientName),
         badge: statusView(visit.status),
         cancellable: CANCELLABLE.includes(visit.status),
-        releasable: RELEASABLE.includes(visit.status),
+        releasable: RELEASABLE.includes(visit.status) && visit.paid,
+        awaitingPayment: RELEASABLE.includes(visit.status) && !visit.paid,
       }));
   });
 

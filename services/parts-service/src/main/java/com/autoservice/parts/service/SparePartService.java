@@ -1,36 +1,62 @@
 package com.autoservice.parts.service;
 
+import com.autoservice.common.model.PartCategory;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.parts.dto.request.SparePartRequest;
 import com.autoservice.parts.dto.request.StockChangeRequest;
 import com.autoservice.parts.dto.response.SparePartResponse;
 import com.autoservice.parts.entity.SparePart;
+import com.autoservice.parts.entity.Supplier;
+import com.autoservice.parts.entity.SupplierOffer;
 import com.autoservice.parts.exception.BusinessRuleException;
 import com.autoservice.parts.exception.ConflictException;
 import com.autoservice.parts.exception.NotFoundException;
 import com.autoservice.parts.mapper.SparePartMapper;
 import com.autoservice.parts.repository.SparePartRepository;
+import com.autoservice.parts.model.SupplierOrderStatus;
+import com.autoservice.parts.repository.SupplierOfferRepository;
+import com.autoservice.parts.repository.SupplierOrderRepository;
+import com.autoservice.parts.repository.SupplierRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SparePartService {
 
+    private static final BigDecimal DEFAULT_PURCHASE_SHARE = new BigDecimal("0.75");
+
     private final SparePartRepository sparePartRepository;
     private final SparePartMapper sparePartMapper;
     private final ReservationService reservationService;
     private final StockMonitor stockMonitor;
+    private final SupplierRepository supplierRepository;
+    private final SupplierOfferRepository supplierOfferRepository;
+    private final SupplierOrderRepository supplierOrderRepository;
 
     @Transactional(readOnly = true)
-    public List<SparePartResponse> findAll() {
-        return sparePartMapper.toResponses(sparePartRepository.findAllByOrderByPartNumberAsc());
+    public List<SparePartResponse> findAll(PartGroup group, PartCategory category, String brand) {
+        String brandFilter = brand == null || brand.isBlank() ? null : brand.trim();
+        Map<Long, Integer> ordered = supplierOrderRepository.sumQuantityByPart(SupplierOrderStatus.ORDERED).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Number) row[1]).intValue()));
+        return sparePartRepository.findAllByOrderByPartNumberAsc().stream()
+                .filter(part -> group == null || part.getCategory().group() == group)
+                .filter(part -> category == null || part.getCategory() == category)
+                .filter(part -> brandFilter == null || brandFilter.equalsIgnoreCase(part.getBrand()))
+                .map(part -> sparePartMapper.toResponse(part).withOrderedQuantity(ordered.getOrDefault(part.getId(), 0)))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +86,9 @@ public class SparePartService {
         sparePartMapper.update(request, part);
         part.setPartNumber(partNumber);
         part.setName(request.name().trim());
+        applyBrandAndSupplier(part, request);
         part = sparePartRepository.save(part);
+        syncSupplierOffer(part, request.purchasePrice());
         log.info("Part {} \"{}\" added: price {}, stock {}, min {}", part.getPartNumber(), part.getName(),
                 part.getPrice(), part.getStockQuantity(), part.getMinStockLevel());
         stockMonitor.check(part);
@@ -83,10 +111,41 @@ public class SparePartService {
         sparePartMapper.update(request, part);
         part.setPartNumber(partNumber);
         part.setName(request.name().trim());
+        applyBrandAndSupplier(part, request);
+        syncSupplierOffer(part, request.purchasePrice());
         log.info("Part {} updated: price {}, stock {}, min {}", part.getPartNumber(), part.getPrice(),
                 part.getStockQuantity(), part.getMinStockLevel());
         afterStockChange(part, part.getStockQuantity() - previousStock);
         return sparePartMapper.toResponse(part);
+    }
+
+    private void applyBrandAndSupplier(SparePart part, SparePartRequest request) {
+        part.setBrand(request.brand() == null || request.brand().isBlank() ? null : request.brand().trim());
+        part.setSupplier(request.supplierId() == null ? null : supplierRepository.findById(request.supplierId())
+                .orElseThrow(() -> new NotFoundException("Supplier " + request.supplierId() + " not found")));
+    }
+
+    private void syncSupplierOffer(SparePart part, BigDecimal purchasePrice) {
+        Supplier supplier = part.getSupplier();
+        if (supplier == null) {
+            return;
+        }
+        Optional<SupplierOffer> existing = supplierOfferRepository.findByPartIdAndSupplierId(part.getId(),
+                supplier.getId());
+        if (existing.isPresent() && purchasePrice == null) {
+            return;
+        }
+        SupplierOffer offer = existing.orElseGet(SupplierOffer::new);
+        offer.setPart(part);
+        offer.setSupplier(supplier);
+        offer.setPrice(purchasePrice != null ? purchasePrice
+                : part.getPrice().multiply(DEFAULT_PURCHASE_SHARE).setScale(2, RoundingMode.HALF_UP));
+        if (offer.getDeliveryDays() == null) {
+            offer.setDeliveryDays(supplier.getDeliveryDays());
+        }
+        supplierOfferRepository.save(offer);
+        log.info("Offer for {} from {}: {} in {} day(s)", part.getPartNumber(), supplier.getName(), offer.getPrice(),
+                offer.getDeliveryDays());
     }
 
     @Transactional

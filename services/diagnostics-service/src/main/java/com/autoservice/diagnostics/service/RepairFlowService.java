@@ -61,14 +61,26 @@ public class RepairFlowService {
             throw new ConflictException("Inspection for visit " + visitId + " is " + inspection.getStatus()
                     + ", client decision is accepted only once, after the inspection is COMPLETED");
         }
-        if (inspection.getFaults().isEmpty()) {
-            throw new ConflictException("Inspection for visit " + visitId + " has no faults to approve");
+        if (!inspection.hasPendingFaults()) {
+            throw new ConflictException("Inspection for visit " + visitId + " has no faults waiting for a decision");
         }
         Map<Long, Boolean> decisions = toDecisionMap(request.decisions());
         requireDecisionForEveryFault(inspection, decisions);
+        applyDecisions(inspection, decisions);
+        return inspectionMapper.toResponse(inspection);
+    }
 
+    @Transactional
+    public void approveOrderedWorks(Inspection inspection) {
+        applyDecisions(inspection, Map.of());
+    }
+
+    private void applyDecisions(Inspection inspection, Map<Long, Boolean> decisions) {
+        Long visitId = inspection.getVisitId();
         Instant now = Instant.now();
-        inspection.getFaults().forEach(fault -> fault.decide(decisions.get(fault.getId()), now));
+        inspection.getFaults().stream()
+                .filter(fault -> !fault.isOrdered())
+                .forEach(fault -> fault.decide(decisions.get(fault.getId()), now));
 
         List<Fault> approved = inspection.getApprovedFaults();
         List<Fault> rejected = inspection.getRejectedFaults();
@@ -113,7 +125,6 @@ public class RepairFlowService {
                 approvedHours,
                 estimatedCompletion));
         billingNotifier.sendEstimateIfReady(inspection);
-        return inspectionMapper.toResponse(inspection);
     }
 
     @Transactional
@@ -175,7 +186,18 @@ public class RepairFlowService {
     }
 
     private void requireDecisionForEveryFault(Inspection inspection, Map<Long, Boolean> decisions) {
+        Set<Long> ordered = inspection.getFaults().stream()
+                .filter(Fault::isOrdered)
+                .map(Fault::getId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        Set<Long> preApproved = new TreeSet<>(decisions.keySet());
+        preApproved.retainAll(ordered);
+        if (!preApproved.isEmpty()) {
+            throw new BusinessRuleException("Faults " + preApproved + " were ordered by the client at reception"
+                    + " and are already approved");
+        }
         Set<Long> faultIds = inspection.getFaults().stream()
+                .filter(fault -> !fault.isOrdered())
                 .map(Fault::getId)
                 .collect(Collectors.toCollection(TreeSet::new));
         Set<Long> unknown = new TreeSet<>(decisions.keySet());

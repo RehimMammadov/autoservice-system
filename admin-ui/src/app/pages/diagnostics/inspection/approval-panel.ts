@@ -42,8 +42,15 @@ type Decision = 'approve' | 'reject';
       </div>
     }
 
+    @if (ordered().length) {
+      <p class="ordered">
+        <span class="badge badge-primary">Ordered by client</span>
+        {{ orderedTitles() }} · already approved at reception
+      </p>
+    }
+
     <ul class="decisions">
-      @for (fault of inspection().faults; track fault.id) {
+      @for (fault of pending(); track fault.id) {
         <li>
           <span [class]="'badge badge-' + priority(fault.priority).tone">{{ priority(fault.priority).label }}</span>
           <span class="row-text">
@@ -74,7 +81,7 @@ type Decision = 'approve' | 'reject';
 
     <div class="footer">
       <span class="muted">
-        Approved: {{ approvedCount() }} of {{ inspection().faults.length }} · {{ approvedHours() }} h of labor.
+        Approved: {{ approvedCount() }} of {{ pending().length }} · {{ approvedHours() }} h of labor.
         Rejected parts go back to stock.
       </span>
       <div class="form-actions">
@@ -101,6 +108,14 @@ type Decision = 'approve' | 'reject';
 
     .total {
       font-weight: 600;
+    }
+
+    .ordered {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
     }
 
     .decisions {
@@ -164,15 +179,23 @@ export class ApprovalPanel {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  protected readonly pending = computed(() => this.inspection().faults.filter((fault) => !fault.ordered));
+  protected readonly ordered = computed(() => this.inspection().faults.filter((fault) => fault.ordered));
+  protected readonly orderedTitles = computed(() =>
+    this.ordered()
+      .map((fault) => fault.title)
+      .join(', '),
+  );
+
   protected readonly complete = computed(() =>
-    this.inspection().faults.every((fault) => this.decisions()[fault.id] !== undefined),
+    this.pending().every((fault) => this.decisions()[fault.id] !== undefined),
   );
   protected readonly approvedCount = computed(
-    () => this.inspection().faults.filter((fault) => this.decisions()[fault.id] === 'approve').length,
+    () => this.pending().filter((fault) => this.decisions()[fault.id] === 'approve').length,
   );
   protected readonly approvedHours = computed(() =>
-    this.inspection()
-      .faults.filter((fault) => this.decisions()[fault.id] === 'approve')
+    this.pending()
+      .filter((fault) => this.decisions()[fault.id] === 'approve')
       .reduce((sum, fault) => sum + Number(fault.laborHours), 0),
   );
 
@@ -189,7 +212,7 @@ export class ApprovalPanel {
 
   protected setAll(decision: Decision): void {
     this.decisions.set(
-      Object.fromEntries(this.inspection().faults.map((fault) => [fault.id, decision])),
+      Object.fromEntries(this.pending().map((fault) => [fault.id, decision])),
     );
   }
 
@@ -200,7 +223,7 @@ export class ApprovalPanel {
     this.api
       .approve(
         inspection.visitId,
-        inspection.faults.map((fault) => ({
+        this.pending().map((fault) => ({
           faultId: fault.id,
           approved: this.decisions()[fault.id] === 'approve',
         })),

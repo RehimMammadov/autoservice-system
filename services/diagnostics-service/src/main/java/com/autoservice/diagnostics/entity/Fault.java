@@ -68,6 +68,12 @@ public class Fault {
     @Column(name = "warranty_visit_id")
     private Long warrantyVisitId;
 
+    @Column(nullable = false)
+    private boolean ordered;
+
+    @Column(name = "work_code", length = 30)
+    private String workCode;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mechanic_id", nullable = false)
     private Mechanic mechanic;

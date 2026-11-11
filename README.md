@@ -103,6 +103,10 @@ stateDiagram-v2
 | `RELEASED` | Paid and handed back to the client, bay freed |
 | `REJECTED_BY_CLIENT` | Client rejected the repair, reserved parts released |
 
+A car with done works is released only after its invoice is fully paid (`409` otherwise). A car whose client rejected every fault, or whose inspection found nothing, is released without payment.
+
+A `SERVICE` visit goes through the same statuses. Its ordered works are already approved, so when the mechanic finds no extra faults the car moves from `INSPECTED` straight to `WAITING_PARTS` while its parts are reserved.
+
 ---
 
 ## ✨ Business Features
@@ -110,7 +114,7 @@ stateDiagram-v2
 ### 🅿️ Reception & Bays
 | # | Feature |
 |---|---|
-| 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage), complaint |
+| 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage) and the visit type:<br/>`REPAIR`: the client has a complaint<br/>`SERVICE`: routine works from the catalog (oil and filter, transmission fluid, coolant, brake fluid, timing belt or chain, filters, spark plugs, brake pads, alignment, tires, diagnostics) with the brand and product chosen for every part<br/>A local phone number gets `+994` automatically |
 | 2 | **Online booking** in advance (date/time slot) in addition to walk-in arrivals |
 | 3 | **Dynamic service bays**: add/remove bays, mark a bay `OUT_OF_ORDER`<br/>Types: `LIFT` · `DIAGNOSTICS` · `PAINT` · `WASH`<br/>Statuses: `FREE` · `OCCUPIED` · `IN_REPAIR` · `READY` · `OUT_OF_ORDER` |
 | 4 | **Auto bay assignment**: free bay of the required type, otherwise a waiting queue; the next car takes a freed bay automatically |
@@ -123,15 +127,15 @@ stateDiagram-v2
 | 7 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours |
 | 8 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload |
 | 9 | **Preliminary cost estimate** after inspection |
-| 10 | **Client approval per fault**: approve "brake pads", reject "discs" |
+| 10 | **Client approval per fault**: approve "brake pads", reject "discs". Works ordered at reception start the inspection already approved; when the mechanic finds nothing else, the estimate is approved without asking the client again |
 | 11 | **Estimated completion time** |
 
 ### 📦 Spare Parts Warehouse
 | # | Feature |
 |---|---|
-| 12 | **Stock management**: quantity, price, part number, reservation, release of unused parts on rejection |
+| 12 | **Stock management**: quantity, price, part number, **category → subcategory** (14 groups: Engine Parts → Timing Belts, Chains & Kits, Brakes → Brake Pads, Filters, Oils & Fluids…), **brand** and **supplier company** the stock comes from; add and edit parts in the UI; reservation, release of unused parts on rejection |
 | 13 | **Minimum stock level**: when stock < min, a supplier request is created automatically |
-| 14 | **Multiple suppliers** with different delivery time and price; **part analogs** |
+| 14 | **Multiple suppliers** with different delivery time and price (ZZ Motors, Sassi, EuroParts Import, Caspian Motors Supply and official distributors: Motul, Liqui Moly, Castrol, Mobil, Shell, TotalEnergies Azerbaijan); **part analogs** |
 
 ### 💳 Billing & Reports
 | # | Feature |
@@ -192,7 +196,7 @@ flowchart TB
 | **reception-service** | 8081 | Kafka | Clients, cars, visits, bookings, bays, waiting queue, WebSocket live dashboard | `reception_db` |
 | **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check | `diagnostics_db` |
 | **parts-service** | 8083 | RabbitMQ | Stock, reservations, suppliers, auto-reorder, analogs | `parts_db` |
-| **billing-service** | 8084 | RabbitMQ | Estimates, invoices, discounts, payments, reports | `billing_db` |
+| **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
 | **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
 | **admin-ui** | 4200 | – | Admin panel | – |
 
@@ -215,6 +219,7 @@ flowchart TB
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
 | `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
 | `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, billing |
+| `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
 
@@ -390,10 +395,11 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/reception/visits` | Register car arrival |
+| `POST` | `/reception/visits` | Register car arrival: `REPAIR` with a complaint or `SERVICE` with ordered works and chosen products |
+| `GET` | `/reception/service-works` | Catalog of service works with the part categories to choose products for |
 | `GET` | `/reception/visits?status=` | Visits filtered by status |
 | `POST` | `/reception/visits/{id}/cancel` | Cancel visit before inspection |
-| `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay |
+| `POST` | `/reception/visits/{id}/release` | Release car to client, free the bay; done works need a paid invoice |
 | `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
 | `GET` | `/reception/cars?plate=` | Search cars by part of the plate, up to 10 |
@@ -430,7 +436,8 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `CRUD` | `/parts` | Spare parts with price, stock, reserved and available quantity |
+| `CRUD` | `/parts?group=&category=&brand=` | Spare parts with category, subcategory, brand, supplier, price, stock, reserved and available quantity |
+| `GET` | `/parts/categories` | Categories with their subcategories |
 | `GET` | `/parts/number/{partNumber}` | Spare part by part number |
 | `PATCH` | `/parts/{id}/stock` | Delivery (+) or write-off (−) |
 | `GET` | `/parts/reservations?status=` | Reservations |
@@ -474,6 +481,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | 5 | 🔧 Parts arrive → `IN_REPAIR` → `RepairCompleted` | Car details timeline |
 | 6 | 💳 Invoice: labor + parts − loyalty discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
 | 7 | ☠️ A failing message lands in the **DLQ** | RabbitMQ Management UI |
+| 8 | 🛢 **Golf** comes for service: oil change with **Castrol EDGE 5W-30** + **Mahle** filter, spark plugs, alignment. Works are approved in advance, parts reserved, invoice says *"Ordered by client"* | Register arrival → Service, inspection page, invoice PDF |
 
 ---
 

@@ -1,5 +1,6 @@
 package com.autoservice.parts.dto.request;
 
+import com.autoservice.common.model.PartCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -23,6 +24,22 @@ public record SparePartRequest(
         @NotBlank
         @Size(max = 100)
         String name,
+
+        @Schema(description = "Product category, default OTHER")
+        PartCategory category,
+
+        @Size(max = 50)
+        @Schema(example = "Castrol")
+        String brand,
+
+        @Schema(description = "Supplier company the stock of this part comes from")
+        Long supplierId,
+
+        @DecimalMin("0.00")
+        @DecimalMax("99999999.99")
+        @Digits(integer = 8, fraction = 2)
+        @Schema(description = "Price the supplier sells this part for; default 75% of the price for a new offer")
+        BigDecimal purchasePrice,
 
         @NotNull
         @DecimalMin("0.00")

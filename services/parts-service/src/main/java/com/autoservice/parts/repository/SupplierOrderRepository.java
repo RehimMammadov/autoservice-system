@@ -25,6 +25,9 @@ public interface SupplierOrderRepository extends JpaRepository<SupplierOrder, Lo
 
     boolean existsByPartIdAndStatus(Long partId, SupplierOrderStatus status);
 
+    @Query("select o.part.id, sum(o.quantity) from SupplierOrder o where o.status = :status group by o.part.id")
+    List<Object[]> sumQuantityByPart(@Param("status") SupplierOrderStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from SupplierOrder o where o.id = :id")
     Optional<SupplierOrder> findForUpdateById(@Param("id") Long id);

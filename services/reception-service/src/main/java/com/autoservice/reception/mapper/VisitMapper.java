@@ -1,7 +1,13 @@
 package com.autoservice.reception.mapper;
 
+import com.autoservice.reception.dto.response.ServiceWorkResponse;
 import com.autoservice.reception.dto.response.VisitResponse;
+import com.autoservice.reception.dto.response.VisitWorkResponse;
+import com.autoservice.reception.entity.ServiceWork;
+import com.autoservice.reception.entity.ServiceWorkPart;
 import com.autoservice.reception.entity.Visit;
+import com.autoservice.reception.entity.VisitWork;
+import com.autoservice.reception.entity.VisitWorkPart;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -23,4 +29,14 @@ public interface VisitMapper {
     VisitResponse toResponse(Visit visit);
 
     List<VisitResponse> toResponses(List<Visit> visits);
+
+    VisitWorkResponse toWorkResponse(VisitWork work);
+
+    VisitWorkResponse.Part toPartResponse(VisitWorkPart part);
+
+    ServiceWorkResponse toCatalogResponse(ServiceWork work);
+
+    List<ServiceWorkResponse> toCatalogResponses(List<ServiceWork> works);
+
+    ServiceWorkResponse.Slot toSlot(ServiceWorkPart part);
 }

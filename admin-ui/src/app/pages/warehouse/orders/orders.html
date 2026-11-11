@@ -1,10 +1,16 @@
 <section class="card">
-  <div class="card-header">
+  <div class="card-header toolbar">
     <div>
       <h2 class="card-title"><mat-icon>local_shipping</mat-icon>Supplier orders</h2>
       <p class="card-description">
         Created automatically when stock drops below the minimum (cheapest supplier) or a repair waits for a part (fastest supplier), or manually.
       </p>
+    </div>
+    <div class="tools">
+      <button mat-flat-button type="button" (click)="newOrder()">
+        <mat-icon>add</mat-icon>
+        New order
+      </button>
     </div>
   </div>
 

@@ -41,7 +41,8 @@ public record BillingDocumentCommand(
     }
 
     public record WorkItem(Long faultId, String title, Specialization category, FaultPriority priority,
-                           String mechanic, BigDecimal laborHours, Decision decision, Long warrantyVisitId) {
+                           String mechanic, BigDecimal laborHours, Decision decision, Long warrantyVisitId,
+                           boolean ordered) {
 
         public boolean warranty() {
             return warrantyVisitId != null;

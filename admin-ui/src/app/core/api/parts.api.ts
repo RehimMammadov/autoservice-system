@@ -1,8 +1,17 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
-import { StockPart, SupplierOffer, SupplierOrder } from './models';
+import {
+  PartCategory,
+  NewPartOrderRequest,
+  PartGroupInfo,
+  SparePartRequest,
+  StockPart,
+  Supplier,
+  SupplierOffer,
+  SupplierOrder,
+} from './models';
 
 const quiet = () => ({ context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true) });
 
@@ -12,6 +21,29 @@ export class PartsApi {
 
   parts(): Observable<StockPart[]> {
     return this.http.get<StockPart[]>('/api/parts');
+  }
+
+  byCategory(category: PartCategory): Observable<StockPart[]> {
+    return this.http.get<StockPart[]>('/api/parts', {
+      params: new HttpParams().set('category', category),
+      ...quiet(),
+    });
+  }
+
+  categories(): Observable<PartGroupInfo[]> {
+    return this.http.get<PartGroupInfo[]>('/api/parts/categories', quiet());
+  }
+
+  suppliers(): Observable<Supplier[]> {
+    return this.http.get<Supplier[]>('/api/parts/suppliers', quiet());
+  }
+
+  create(request: SparePartRequest): Observable<StockPart> {
+    return this.http.post<StockPart>('/api/parts', request, quiet());
+  }
+
+  update(id: number, request: SparePartRequest): Observable<StockPart> {
+    return this.http.put<StockPart>(`/api/parts/${id}`, request, quiet());
   }
 
   changeStock(id: number, delta: number): Observable<StockPart> {
@@ -30,8 +62,21 @@ export class PartsApi {
     return this.http.get<SupplierOrder[]>('/api/parts/supplier-orders');
   }
 
-  createOrder(partId: number, quantity: number, supplierId: number | null): Observable<SupplierOrder> {
-    return this.http.post<SupplierOrder>('/api/parts/supplier-orders', { partId, quantity, supplierId }, quiet());
+  createOrder(
+    partId: number,
+    quantity: number,
+    supplierId: number | null,
+    unitPrice: number | null = null,
+  ): Observable<SupplierOrder> {
+    return this.http.post<SupplierOrder>(
+      '/api/parts/supplier-orders',
+      { partId, quantity, supplierId, unitPrice },
+      quiet(),
+    );
+  }
+
+  orderNewPart(request: NewPartOrderRequest): Observable<SupplierOrder> {
+    return this.http.post<SupplierOrder>('/api/parts/supplier-orders/new-part', request, quiet());
   }
 
   deliver(id: number): Observable<SupplierOrder> {

@@ -6,15 +6,20 @@ import com.autoservice.common.command.ReservePartsCommand;
 import com.autoservice.common.event.parts.PartLine;
 import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
 import com.autoservice.common.messaging.MessageHeaders;
+import com.autoservice.common.model.FaultPriority;
 import com.autoservice.common.model.Specialization;
+import com.autoservice.common.model.VisitType;
 import com.autoservice.diagnostics.dto.request.CreateInspectionRequest;
 import com.autoservice.diagnostics.dto.request.FaultRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
 import com.autoservice.diagnostics.dto.response.InspectionResponse;
 import com.autoservice.diagnostics.dto.response.InspectionSummaryResponse;
 import com.autoservice.diagnostics.entity.Fault;
+import com.autoservice.diagnostics.entity.FaultPart;
 import com.autoservice.diagnostics.entity.Inspection;
 import com.autoservice.diagnostics.entity.Mechanic;
+import com.autoservice.diagnostics.entity.PlannedWork;
+import com.autoservice.diagnostics.entity.ReceptionVisit;
 import com.autoservice.diagnostics.exception.ConflictException;
 import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.FaultMapper;
@@ -23,6 +28,7 @@ import com.autoservice.diagnostics.model.InspectionStatus;
 import com.autoservice.diagnostics.model.PartsStatus;
 import com.autoservice.diagnostics.repository.FaultRepository;
 import com.autoservice.diagnostics.repository.InspectionRepository;
+import com.autoservice.diagnostics.repository.ReceptionVisitRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -37,6 +43,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -44,6 +51,9 @@ import java.util.Optional;
 public class InspectionService {
 
     private static final int WARRANTY_DAYS = 30;
+    private static final String NO_COMPLAINT = "Complaint not received from reception";
+    private static final String SCHEDULED_SERVICE = "Scheduled service: ";
+    private static final String ORDERED_DESCRIPTION = "Ordered by the client at reception";
 
     private static final Set<InspectionStatus> HOLDS_PARTS_WITHOUT_REPAIR =
             EnumSet.of(InspectionStatus.COMPLETED, InspectionStatus.APPROVED);
@@ -56,6 +66,8 @@ public class InspectionService {
     private final ApplicationEventPublisher eventPublisher;
     private final PartsStatusEvaluator partsStatusEvaluator;
     private final BillingNotifier billingNotifier;
+    private final ReceptionVisitRepository receptionVisitRepository;
+    private final RepairFlowService repairFlowService;
 
     @Transactional
     public InspectionResponse create(CreateInspectionRequest request) {
@@ -70,19 +82,53 @@ public class InspectionService {
         if (inspectionRepository.existsByVisitId(visitId)) {
             return Optional.empty();
         }
-        Mechanic inspector = mechanicService.pickLeastLoaded(specialization);
+        Optional<ReceptionVisit> visit = receptionVisitRepository.findById(visitId);
+        List<PlannedWork> planned = visit.map(ReceptionVisit::getWorks).orElse(List.of());
+        VisitType visitType = visit.map(ReceptionVisit::getVisitType).orElse(VisitType.REPAIR);
+        Specialization inspectorSpecialization = specialization != null || planned.isEmpty()
+                ? specialization : planned.getFirst().getCategory();
+        Mechanic inspector = mechanicService.pickLeastLoaded(inspectorSpecialization);
 
         Inspection inspection = new Inspection();
         inspection.setVisitId(visitId);
         inspection.setPlateNumber(plateNumber.trim().toUpperCase(Locale.ROOT));
-        inspection.setComplaint(complaint.trim());
+        inspection.setComplaint(complaintOf(complaint, planned));
+        inspection.setVisitType(visitType);
         inspection.setStatus(InspectionStatus.IN_PROGRESS);
         inspection.setInspector(inspector);
-        inspection = inspectionRepository.save(inspection);
+        Instant now = Instant.now();
+        planned.forEach(work -> inspection.addFault(orderedFault(work, now)));
+        Inspection saved = inspectionRepository.save(inspection);
 
-        log.info("Inspection {} started for visit {} ({}), inspector {}",
-                inspection.getId(), inspection.getVisitId(), inspection.getPlateNumber(), inspector.getFullName());
-        return Optional.of(inspection);
+        log.info("Inspection {} started for {} visit {} ({}), inspector {}, {} work(s) ordered by the client",
+                saved.getId(), visitType, saved.getVisitId(), saved.getPlateNumber(), inspector.getFullName(),
+                planned.size());
+        return Optional.of(saved);
+    }
+
+    private String complaintOf(String complaint, List<PlannedWork> planned) {
+        if (complaint != null && !complaint.isBlank()) {
+            return complaint.trim();
+        }
+        String works = planned.stream().map(PlannedWork::getTitle).collect(Collectors.joining(", "));
+        String text = planned.isEmpty() ? NO_COMPLAINT : SCHEDULED_SERVICE + works;
+        return text.length() > 500 ? text.substring(0, 497) + "..." : text;
+    }
+
+    private Fault orderedFault(PlannedWork work, Instant now) {
+        Fault fault = new Fault();
+        fault.setTitle(work.getTitle());
+        fault.setDescription(ORDERED_DESCRIPTION);
+        fault.setCategory(work.getCategory());
+        fault.setPriority(FaultPriority.RECOMMENDED);
+        fault.setLaborHours(work.getLaborHours());
+        fault.setMechanic(mechanicService.pickLeastLoaded(work.getCategory()));
+        fault.setOrdered(true);
+        fault.setWorkCode(work.getCode());
+        fault.decide(true, now);
+        work.getParts().forEach(part -> fault.getParts().add(
+                new FaultPart(part.getPartNumber(), part.getPartName(), part.getQuantity())));
+        return fault;
     }
 
     @Transactional
@@ -184,6 +230,10 @@ public class InspectionService {
                 .filter(candidate -> candidate.getId().equals(faultId))
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Fault " + faultId + " not found in inspection " + inspectionId));
+        if (fault.isOrdered()) {
+            throw new ConflictException("\"" + fault.getTitle() + "\" was ordered by the client at reception"
+                    + " and cannot be removed from the inspection");
+        }
         inspection.getFaults().remove(fault);
         log.info("Fault {} removed from inspection {}", faultId, inspectionId);
     }
@@ -216,6 +266,11 @@ public class InspectionService {
                     parts.stream().map(PartLine::partNumber).toList());
         }
         billingNotifier.sendEstimateIfReady(inspection);
+        if (!inspection.getFaults().isEmpty() && !inspection.hasPendingFaults()) {
+            log.info("Inspection {} has only works ordered by the client, the estimate is approved without asking",
+                    inspectionId);
+            repairFlowService.approveOrderedWorks(inspection);
+        }
         return inspectionMapper.toResponse(inspection);
     }
 

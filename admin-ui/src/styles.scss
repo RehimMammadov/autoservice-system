@@ -453,3 +453,41 @@ h3 {
     color: var(--app-text);
   }
 }
+
+.badge.type {
+  margin-left: 6px;
+  padding: 0 8px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.data-table td.actions {
+  white-space: nowrap;
+}
+
+.release-button.mat-mdc-unelevated-button {
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 12px;
+  vertical-align: middle;
+  --mat-button-filled-container-color: var(--app-success);
+  --mat-button-filled-label-text-color: #fff;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.badge.awaiting-payment {
+  gap: 4px;
+  margin-right: 4px;
+  vertical-align: middle;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}

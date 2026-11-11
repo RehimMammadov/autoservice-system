@@ -1,6 +1,8 @@
 package com.autoservice.diagnostics.entity;
 
+import com.autoservice.common.model.VisitType;
 import com.autoservice.diagnostics.model.InspectionStatus;
+import com.autoservice.diagnostics.model.ApprovalStatus;
 import com.autoservice.diagnostics.model.PartsStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -49,6 +51,10 @@ public class Inspection {
 
     @Column(nullable = false, length = 500)
     private String complaint;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visit_type", nullable = false, length = 10)
+    private VisitType visitType = VisitType.REPAIR;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -112,6 +118,10 @@ public class Inspection {
 
     public List<Fault> getRejectedFaults() {
         return faults.stream().filter(Fault::isRejected).sorted(BY_PRIORITY).toList();
+    }
+
+    public boolean hasPendingFaults() {
+        return faults.stream().anyMatch(fault -> fault.getApproval() == ApprovalStatus.PENDING);
     }
 
     public BigDecimal getApprovedLaborHours() {
