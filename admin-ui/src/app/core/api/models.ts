@@ -433,3 +433,24 @@ export interface BillingReport {
   repairTime: { visits: number; averageHours: number; minHours: number; maxHours: number };
   bays: { bay: string; visits: number; hours: number; utilizationPercent: number }[];
 }
+
+export type NotificationStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+export type NotificationChannel = 'EMAIL' | 'SMS' | 'NONE';
+
+export interface ClientNotification {
+  id: number;
+  type: string;
+  eventType: string;
+  visitId: number;
+  clientId: number | null;
+  plateNumber: string | null;
+  channel: NotificationChannel;
+  recipient: string | null;
+  subject: string;
+  body: string;
+  status: NotificationStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}

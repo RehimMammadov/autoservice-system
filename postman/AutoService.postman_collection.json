@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AutoService Management System",
-    "description": "All REST endpoints of the AutoService microservices.\n\nVariables: baseUrl = reception (8081), diagnosticsUrl (8082), partsUrl (8083), billingUrl (8084), gatewayUrl (8080).\nCalls to the services go directly to their ports; the Gateway and Auth folders go through the gateway with JWT.\nPut the passwords from .env into the collection variables (Current value), run Auth / Login Admin, the token is saved automatically.\nRequests that create something save its id (visitId, inspectionId, faultId, partId, supplierId, orderId, invoiceId, bayId, mechanicId).",
+    "description": "All REST endpoints of the AutoService microservices.\n\nVariables: baseUrl = reception (8081), diagnosticsUrl (8082), partsUrl (8083), billingUrl (8084), notificationUrl (8085), gatewayUrl (8080).\nCalls to the services go directly to their ports; the Gateway and Auth folders go through the gateway with JWT.\nPut the passwords from .env into the collection variables (Current value), run Auth / Login Admin, the token is saved automatically.\nRequests that create something save its id (visitId, inspectionId, faultId, partId, supplierId, orderId, invoiceId, bayId, mechanicId).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2769,6 +2769,221 @@
       ]
     },
     {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Client Notifications",
+          "item": [
+            {
+              "name": "Get Notifications",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "SENT",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "FAILED",
+                      "disabled": true
+                    },
+                    {
+                      "key": "clientId",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Emails and SMS sent to clients, newest first. Emails are visible in Mailpit: http://localhost:8025"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) {",
+                      "  const body = pm.response.json();",
+                      "  pm.collectionVariables.set('notificationId', body.length ? body[0].id : 1);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Visit Notifications",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications?visitId={{visitId}}",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "visitId",
+                      "value": "{{visitId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Notification By Id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications/{{notificationId}}",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications",
+                    "{{notificationId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Retry Failed Notification",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications/{{notificationId}}/retry",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications",
+                    "{{notificationId}}",
+                    "retry"
+                  ]
+                },
+                "description": "Only FAILED notifications (409 otherwise)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Health & Docs",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/actuator/health",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/actuator/health/liveness",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "liveness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Health Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/actuator/health/readiness",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health",
+                    "readiness"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "OpenApi Json",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notificationUrl}}/v3/api-docs",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "item": [
         {
@@ -3123,6 +3338,14 @@
     {
       "key": "billingUrl",
       "value": "http://localhost:8084"
+    },
+    {
+      "key": "notificationUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "notificationId",
+      "value": "1"
     },
     {
       "key": "gatewayUrl",

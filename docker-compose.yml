@@ -20,6 +20,25 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres-init:
+    image: postgres:16-alpine
+    container_name: autoservice-postgres-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for db in reception_db diagnostics_db parts_db billing_db notification_db; do
+          psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 || psql -c "CREATE DATABASE $$db"
+        done
+    restart: "no"
+
   kafka:
     image: apache/kafka:3.9.1
     container_name: autoservice-kafka
@@ -95,7 +114,22 @@ services:
       timeout: 5s
       retries: 5
 
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    container_name: autoservice-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    volumes:
+      - mailpit-data:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
 volumes:
   postgres-data:
   kafka-data:
   rabbitmq-data:
+  mailpit-data:

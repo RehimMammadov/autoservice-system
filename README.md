@@ -144,6 +144,13 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 | 16 | **Warranty**: the same fault returning within 30 days is repaired for free |
 | 17 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
 
+### ✉️ Client Notifications
+| # | Feature |
+|---|---|
+| 18 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
+| 19 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
+| 20 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
+
 ---
 
 ## 🏗 Architecture
@@ -158,10 +165,12 @@ flowchart TB
         DIA["🔧 diagnostics-service · :8082"]
         PAR["📦 parts-service · :8083"]
         BIL["💳 billing-service · :8084"]
+        NOT["✉️ notification-service · :8085"]
     end
 
     subgraph Brokers
-        K[("Apache Kafka<br/>car-events · repair-events · parts-events")]
+        K[("Apache Kafka<br/>car-events · repair-events · parts-events · billing-events")]
+        M[("Mailpit<br/>SMTP :1025 · UI :8025")]
         R[("RabbitMQ<br/>autoservice.direct")]
     end
 
@@ -170,16 +179,19 @@ flowchart TB
         D2[(diagnostics_db)]
         D3[(parts_db)]
         D4[(billing_db)]
+        D5[(notification_db)]
     end
 
     UI -- REST --> GW
     UI -. "WebSocket / STOMP" .-> GW
-    GW --> REC & DIA & PAR & BIL
+    GW --> REC & DIA & PAR & BIL & NOT
 
     REC <--> K
     DIA <--> K
     PAR --> K
     BIL --> K
+    K --> NOT
+    NOT --> M
 
     DIA --> R
     R --> PAR
@@ -189,6 +201,7 @@ flowchart TB
     DIA --- D2
     PAR --- D3
     BIL --- D4
+    NOT --- D5
 ```
 
 | Service | Port | Broker | Responsibility | Database |
@@ -197,6 +210,7 @@ flowchart TB
 | **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check | `diagnostics_db` |
 | **parts-service** | 8083 | RabbitMQ | Stock, reservations, suppliers, auto-reorder, analogs | `parts_db` |
 | **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
+| **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history | `notification_db` |
 | **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
 | **admin-ui** | 4200 | – | Admin panel | – |
 
@@ -216,10 +230,10 @@ flowchart TB
 
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
-| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, billing |
-| `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, billing |
-| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, billing |
-| `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception |
+| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, notification |
+| `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, notification |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, notification |
+| `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception, notification |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
 
@@ -321,7 +335,7 @@ sequenceDiagram
 | Technology | Purpose |
 |---|---|
 | **Docker** | Multi-stage images (Maven → `eclipse-temurin:21-jre`, Angular → nginx) |
-| **Docker Compose** | Local run: Postgres (4 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, all services |
+| **Docker Compose** | Local run: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Mailpit, all services |
 | **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
 | **Helm** | Manifests packaged as the `autoservice` chart |
 | **GitHub Actions** | `ci.yml`: build + test; `cd.yml`: build images, push to GHCR, bump Helm tags |
@@ -341,7 +355,8 @@ autoservice/
 │   ├── reception-service/
 │   ├── diagnostics-service/
 │   ├── parts-service/
-│   └── billing-service/
+│   ├── billing-service/
+│   └── notification-service/
 ├── admin-ui/                # Angular
 ├── docker/                  # postgres init script, etc.
 ├── docker-compose.yml
@@ -468,6 +483,16 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/billing/reports?from=&to=` | Report for a period (default last 30 days, max 366): revenue per day and month, payment methods, most frequent faults, most used parts, average repair time, bay utilization, discounts, warranty, outstanding |
 </details>
 
+<details>
+<summary><b>✉️ Notifications (ADMIN)</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/notifications?visitId=&clientId=&status=` | Notifications sent to clients, newest first: `PENDING` · `SENT` · `FAILED` · `SKIPPED` |
+| `GET` | `/notifications/{id}` | Notification with the full text |
+| `POST` | `/notifications/{id}/retry` | Send a failed notification again |
+</details>
+
 ---
 
 ## 🎬 Demo Scenario
@@ -511,6 +536,9 @@ docker compose up -d
 | RabbitMQ Management | http://localhost:15672 | from `.env` |
 | PostgreSQL | `localhost:5433` | from `.env` |
 | Kafka (from host) | `localhost:9092` | – |
+| Mailpit (client emails) | http://localhost:8025 | – |
+
+`postgres-init` creates any missing database on every start, so a new service database (for example `notification_db`) also appears in an existing Postgres volume.
 
 ### Run services
 
@@ -520,6 +548,7 @@ mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
 mvn -pl services/parts-service spring-boot:run
 mvn -pl services/billing-service spring-boot:run
+mvn -pl services/notification-service spring-boot:run
 mvn -pl services/api-gateway spring-boot:run
 ```
 
@@ -529,6 +558,7 @@ mvn -pl services/api-gateway spring-boot:run
 | diagnostics-service | http://localhost:8082/swagger-ui.html | http://localhost:8082/actuator/health |
 | parts-service | http://localhost:8083/swagger-ui.html | http://localhost:8083/actuator/health |
 | billing-service | http://localhost:8084/swagger-ui.html | http://localhost:8084/actuator/health |
+| notification-service | http://localhost:8085/swagger-ui.html | http://localhost:8085/actuator/health |
 | api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
 
 ### Run admin-ui

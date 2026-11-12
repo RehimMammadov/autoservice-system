@@ -1,0 +1,62 @@
+.visit-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--app-text-muted);
+}
+
+.recipient {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--app-text-muted);
+  }
+}
+
+td.actions {
+  white-space: nowrap;
+}
+
+.details td {
+  background: var(--app-surface-muted);
+}
+
+.message {
+  max-width: 720px;
+  padding: 4px 8px;
+
+  p {
+    margin: 0 0 6px;
+    line-height: 1.5;
+  }
+
+  .error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--app-danger);
+  }
+}
+
+.recipient-cell {
+  max-width: 220px;
+
+  .recipient {
+    word-break: break-all;
+  }
+}
+
+.message-cell {
+  min-width: 220px;
+}
+
+td.wrap {
+  white-space: normal;
+}

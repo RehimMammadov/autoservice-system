@@ -132,6 +132,10 @@ export class VisitsPage {
     void this.router.navigate(['/reception/cars', visit.plateNumber]);
   }
 
+  protected openNotifications(visit: VisitDetails): void {
+    void this.router.navigate(['/reception/notifications'], { queryParams: { visit: visit.id } });
+  }
+
   protected openInspection(visit: VisitDetails): void {
     void this.router.navigate(['/diagnostics/visits', visit.id]);
   }

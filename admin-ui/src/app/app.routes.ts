@@ -49,6 +49,14 @@ export const routes: Routes = [
               import('./pages/reception/car-history/car-history').then((m) => m.CarHistoryPage),
           },
           {
+            path: 'notifications',
+            title: 'Notifications | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Notifications', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () =>
+              import('./pages/reception/notifications/notifications').then((m) => m.NotificationsPage),
+          },
+          {
             path: 'cars/:plate',
             title: 'Car history | AutoService',
             data: { title: 'Car history' },

@@ -1,0 +1,169 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>notifications</mat-icon>Client notifications</h2>
+      <p class="card-description">
+        Emails and SMS sent to clients automatically on every step of the visit. Emails are caught by Mailpit and never
+        leave this computer.
+      </p>
+    </div>
+    <div class="tools">
+      <a mat-stroked-button [href]="mailpitUrl" target="_blank" rel="noopener">
+        <mat-icon>open_in_new</mat-icon>
+        Open Mailpit
+      </a>
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Visit, plate, recipient or subject..."
+          aria-label="Search notifications"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  @if (visitId(); as id) {
+    <p class="visit-filter">
+      <span class="badge badge-primary">Visit #{{ id }}</span>
+      Only notifications of this visit are shown.
+      <button mat-button type="button" (click)="clearVisit()">Show all</button>
+    </p>
+  }
+
+  <div class="tabs" role="tablist" aria-label="Notification status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ counts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Created</th>
+          <th>Visit</th>
+          <th>Recipient</th>
+          <th>Message</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (notifications().state) {
+          @case ('loading') {
+            <tr><td colspan="6" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="6" class="empty muted">
+                Notification service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.notification.id) {
+              <tr class="clickable" (click)="toggle(row.notification.id)">
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.notification.createdAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+                    @if (row.notification.sentAt) {
+                      <small>sent {{ row.notification.sentAt | date: 'HH:mm:ss' }}</small>
+                    }
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <strong>#{{ row.notification.visitId }}</strong>
+                    <small>{{ row.notification.plateNumber ?? '-' }}</small>
+                  </span>
+                </td>
+                <td class="wrap recipient-cell">
+                  <span class="recipient">
+                    <mat-icon [matTooltip]="humanize(row.notification.channel)">
+                      {{ channelIcon[row.notification.channel] }}
+                    </mat-icon>
+                    {{ row.notification.recipient ?? 'No contact' }}
+                  </span>
+                </td>
+                <td class="wrap message-cell">
+                  <span class="row-text">
+                    <strong>{{ row.notification.subject }}</strong>
+                    <small>{{ humanize(row.notification.type) }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span [class]="'badge badge-' + row.status.tone" [matTooltip]="row.notification.lastError ?? ''">
+                    {{ row.status.label }}
+                  </span>
+                </td>
+                <td class="actions" (click)="$event.stopPropagation()">
+                  @if (row.notification.status === 'FAILED') {
+                    @if (busy() === row.notification.id) {
+                      <mat-spinner diameter="20" />
+                    } @else {
+                      <button mat-stroked-button type="button" (click)="retry(row.notification)">
+                        <mat-icon>refresh</mat-icon>
+                        Retry
+                      </button>
+                    }
+                  }
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="toggle(row.notification.id)"
+                    [attr.aria-label]="'Show text of notification ' + row.notification.id"
+                  >
+                    <mat-icon>{{ expanded() === row.notification.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+                  </button>
+                </td>
+              </tr>
+              @if (expanded() === row.notification.id) {
+                <tr class="details">
+                  <td colspan="6">
+                    <div class="message">
+                      @for (line of row.lines; track $index) {
+                        <p>{{ line }}</p>
+                      }
+                      @if (row.notification.lastError) {
+                        <p class="error"><mat-icon>error</mat-icon>{{ row.notification.lastError }}</p>
+                      }
+                      <small class="muted">
+                        {{ row.notification.eventType }} · attempts {{ row.notification.attempts }}
+                      </small>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr><td colspan="6" class="empty muted">No notifications match this filter</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (total() > pageSize) {
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      showFirstLastButtons
+      aria-label="Notification pages"
+      (page)="pageIndex.set($event.pageIndex)"
+    />
+  }
+</section>
