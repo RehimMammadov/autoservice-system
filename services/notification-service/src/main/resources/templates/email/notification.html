@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${subject}">Subject</title>
+</head>
+<body style="margin:0;padding:24px;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;" th:text="${subject} + ' — ' + ${lines.isEmpty() ? '' : lines[0]}">Preview</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <tr>
+        <td style="background:#1e4f7a;padding:20px 28px;color:#ffffff;">
+            <div style="font-size:20px;font-weight:bold;" th:text="${company.companyName()}">AutoService Baku</div>
+            <div style="font-size:13px;opacity:0.85;" th:text="${company.companyAddress()}">Address</div>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:28px;">
+            <h1 style="margin:0 0 16px;font-size:18px;" th:text="${subject}">Subject</h1>
+            <p style="margin:0 0 12px;" th:text="${greeting}">Hello,</p>
+            <p style="margin:0 0 12px;line-height:1.5;" th:each="line : ${lines}" th:text="${line}">Line</p>
+            <p style="margin:20px 0 0;padding:12px 16px;background:#f3f5f9;border-radius:8px;font-size:13px;color:#4b5563;">
+                Visit <strong th:text="'#' + ${visitId}">#1</strong>
+                <span th:if="${plateNumber}"> · <strong th:text="${plateNumber}">10-AA-001</strong></span>
+            </p>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:16px 28px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
+            <span th:text="${company.companyName()}">AutoService Baku</span> ·
+            <span th:text="${company.companyPhone()}">+994</span><br/>
+            This is an automatic message, please do not reply.
+        </td>
+    </tr>
+</table>
+</body>
+</html>

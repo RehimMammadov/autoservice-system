@@ -30,6 +30,7 @@ export const NAV_GROUPS: NavGroup[] = [
           { path: '/reception/visits', label: 'Visits', icon: 'list_alt' },
           { path: '/reception/new', label: 'Register arrival', icon: 'add_circle', roles: ['ADMIN'] },
           { path: '/reception/cars', label: 'Car history', icon: 'manage_search' },
+          { path: '/reception/notifications', label: 'Notifications', icon: 'notifications', roles: ['ADMIN'] },
         ],
       },
       {

@@ -42,6 +42,10 @@ spring:
               uri: ${BILLING_URL:http://localhost:8084}
               predicates:
                 - Path=/api/billing/**
+            - id: notification-service
+              uri: ${NOTIFICATION_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/notifications/**
 
 app:
   security:

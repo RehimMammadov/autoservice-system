@@ -24,6 +24,7 @@
         <module>services/diagnostics-service</module>
         <module>services/parts-service</module>
         <module>services/billing-service</module>
+        <module>services/notification-service</module>
         <module>services/api-gateway</module>
     </modules>
 

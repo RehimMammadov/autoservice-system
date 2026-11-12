@@ -82,6 +82,8 @@ public class SecurityConfig {
                         .pathMatchers("/api/billing/dead-letters/**").hasRole(ADMIN.name())
                         .pathMatchers("/api/billing/**").hasAnyRole(roles(ADMIN, CASHIER))
 
+                        .pathMatchers("/api/notifications/**").hasRole(ADMIN.name())
+
                         .anyExchange().authenticated())
                 .build();
     }
