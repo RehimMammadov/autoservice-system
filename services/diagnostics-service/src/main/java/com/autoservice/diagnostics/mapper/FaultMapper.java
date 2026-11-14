@@ -15,6 +15,8 @@ public interface FaultMapper {
 
     @Mapping(target = "mechanicId", source = "mechanic.id")
     @Mapping(target = "mechanicName", source = "mechanic.fullName")
+    @Mapping(target = "partGroupLabel", expression = "java(fault.getPartGroup() == null ? null : fault.getPartGroup().label())")
+    @Mapping(target = "partCategoryLabel", expression = "java(fault.getPartCategory() == null ? null : fault.getPartCategory().label())")
     FaultResponse toResponse(Fault fault);
 
     List<FaultResponse> toResponses(List<Fault> faults);

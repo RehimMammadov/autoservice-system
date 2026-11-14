@@ -1,7 +1,10 @@
 package com.autoservice.diagnostics.dto.request;
 
 import com.autoservice.common.model.FaultPriority;
+import com.autoservice.common.model.PartCategory;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.common.model.Specialization;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -22,8 +25,14 @@ public record FaultRequest(
         @Size(max = 1000)
         String description,
 
-        @NotNull
+        @Schema(description = "Mechanic specialization, taken from partGroup when partGroup is set")
         Specialization category,
+
+        @Schema(example = "BRAKES")
+        PartGroup partGroup,
+
+        @Schema(example = "BRAKE_PADS")
+        PartCategory partCategory,
 
         @NotNull
         FaultPriority priority,

@@ -43,7 +43,7 @@ public class BillingController {
     @Operation(summary = "All estimates, newest first")
     @GetMapping("/estimates")
     public List<BillingDocumentResponse> findEstimates() {
-        return billingService.findAll(DocumentKind.ESTIMATE, null);
+        return billingService.findAll(DocumentKind.ESTIMATE, null, null);
     }
 
     @Operation(summary = "Prepayment for expensive parts against the estimate of a visit")
@@ -64,10 +64,11 @@ public class BillingController {
         return billingService.findByVisit(visitId, DocumentKind.INVOICE);
     }
 
-    @Operation(summary = "Invoices, newest first, optionally filtered by status")
+    @Operation(summary = "Invoices, newest first, optionally filtered by status and client")
     @GetMapping("/invoices")
-    public List<BillingDocumentResponse> findInvoices(@RequestParam(required = false) DocumentStatus status) {
-        return billingService.findAll(DocumentKind.INVOICE, status);
+    public List<BillingDocumentResponse> findInvoices(@RequestParam(required = false) DocumentStatus status,
+                                                      @RequestParam(required = false) Long clientId) {
+        return billingService.findAll(DocumentKind.INVOICE, status, clientId);
     }
 
     @Operation(summary = "Pay an invoice fully or partially; invoiceId is the id field of the invoice")

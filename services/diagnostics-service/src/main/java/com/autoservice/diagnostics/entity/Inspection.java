@@ -52,6 +52,9 @@ public class Inspection {
     @Column(nullable = false, length = 500)
     private String complaint;
 
+    @Column(name = "client_complaint", nullable = false)
+    private boolean clientComplaint = true;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "visit_type", nullable = false, length = 10)
     private VisitType visitType = VisitType.REPAIR;

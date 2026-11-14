@@ -114,18 +114,21 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 ### 🅿️ Reception & Bays
 | # | Feature |
 |---|---|
-| 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage) and the visit type:<br/>`REPAIR`: the client has a complaint<br/>`SERVICE`: routine works from the catalog (oil and filter, transmission fluid, coolant, brake fluid, timing belt or chain, filters, spark plugs, brake pads, alignment, tires, diagnostics) with the brand and product chosen for every part<br/>A local phone number gets `+994` automatically |
+| 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage) and the visit type:<br/>`REPAIR`: the client has a complaint<br/>`SERVICE`: routine works from the catalog (oil and filter, transmission fluid, coolant, brake fluid, timing belt or chain, filters, spark plugs, brake pads, alignment, tires, diagnostics) with the brand and product chosen for every part; a service visit can also carry a complaint: the ordered works are approved in advance, the faults found for the complaint wait for the client approval, the visit shows both `Service` and `Complaint`<br/>A local phone number gets `+994` automatically |
 | 2 | **Online booking** in advance (date/time slot) in addition to walk-in arrivals |
 | 3 | **Dynamic service bays**: add/remove bays, mark a bay `OUT_OF_ORDER`<br/>Types: `LIFT` · `DIAGNOSTICS` · `PAINT` · `WASH`<br/>Statuses: `FREE` · `OCCUPIED` · `IN_REPAIR` · `READY` · `OUT_OF_ORDER` |
 | 4 | **Auto bay assignment**: free bay of the required type, otherwise a waiting queue; the next car takes a freed bay automatically |
 | 5 | **Live bay map + counters** pushed to the browser via WebSocket |
-| 6 | **Visit history** by plate number (past repairs, mileage) |
+| 6 | **Visit history** by plate number (past repairs, mileage) and an **oil service book**: every engine oil change with date, mileage, oil product, oil filter ✓/✗ and the distance since the previous change<br/>The oil filter is optional in the oil change work and can be left out at reception |
+| 7 | **Car identity by VIN**: a car keeps its history when it gets a new plate; a plate can move to another car, the old car stays without a plate with its history. Every visit stores the plate it came with, the car page shows the plate history, reception warns about both cases. A plate of a car that is still in service cannot be moved (409)<br/>A new owner of a car only changes the owner, old visits stay with the previous client |
+| 8 | **Cars**: every car that came to the service with owner, mileage, engine, visit count, last visit and its status; search, "In service now" filter, pages of 20 |
+| 9 | **Clients** (admin): all clients with their cars, visit count and last visit, search and pages of 20<br/>Client page: contact editing, cars, service history (ordered works, faults done ✓ or rejected ✗, parts, invoice), invoices with payment and PDF, notifications |
 
 ### 🔧 Diagnostics & Repair
 | # | Feature |
 |---|---|
-| 7 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours |
-| 8 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload |
+| 7 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours<br/>A fault has the same categories as the parts catalog (group and subcategory, e.g. Brakes → Brake Pads); the part picker shows the parts of that subcategory first, then the group or all parts, with search |
+| 8 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload; the specialization follows from the fault category (Brakes → Suspension, Lighting → Electrical, Cooling → Engine) |
 | 9 | **Preliminary cost estimate** after inspection |
 | 10 | **Client approval per fault**: approve "brake pads", reject "discs". Works ordered at reception start the inspection already approved; when the mechanic finds nothing else, the estimate is approved without asking the client again |
 | 11 | **Estimated completion time** |
@@ -152,6 +155,17 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 | 20 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
 
 ---
+
+
+### 🔔 Staff Notifications
+| Role | Notifications in the bell |
+|---|---|
+| Warehouse | Supplier order placed automatically, supplier order delivered (quantity, stock, available), parts missing for a repair |
+| Mechanic | New car for inspection, works approved by the client, parts missing, parts arrived and reserved, repair declined |
+| Cashier | Car is ready, invoice waits for payment |
+| Admin | Everything above except new inspections, plus estimates waiting for the client and paid invoices |
+
+The bell in the header shows the unread count, refreshes every 10 seconds, pops up a short message for new ones and opens the related page on click. Opening the list marks it read.
 
 ## 🏗 Architecture
 
@@ -210,7 +224,7 @@ flowchart TB
 | **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check | `diagnostics_db` |
 | **parts-service** | 8083 | RabbitMQ | Stock, reservations, suppliers, auto-reorder, analogs | `parts_db` |
 | **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
-| **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history | `notification_db` |
+| **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history; in-app staff notifications by role | `notification_db` |
 | **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
 | **admin-ui** | 4200 | – | Admin panel | – |
 
@@ -232,7 +246,7 @@ flowchart TB
 |---|---|---|---|
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, notification |
 | `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, notification |
-| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` | parts | diagnostics, notification |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` · `SupplierOrderPlaced` · `SupplierOrderDelivered` | parts | diagnostics, notification |
 | `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception, notification |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
@@ -418,7 +432,12 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/reception/queue` | Waiting queue with positions and waiting time |
 | `GET` | `/reception/cars/in-service` | Count + list of cars in service |
 | `GET` | `/reception/cars?plate=` | Search cars by part of the plate, up to 10 |
-| `GET` | `/reception/cars/{plate}/history` | Visit history by plate |
+| `GET` | `/reception/cars/overview` | All cars with owner, visit count, last visit and its status, newest visit first (admin, cashier) |
+| `GET` | `/reception/cars/{plate}/history` | Visit history and plate history by plate or VIN |
+| `GET` | `/reception/cars/vin/{vin}` | Car by VIN, used at reception to detect a plate change |
+| `GET` | `/reception/clients/overview` | Clients with cars, visit count and last visit, newest visit first (admin) |
+| `GET` | `/reception/clients/{id}/history` | Client, cars and all visits (admin) |
+| `PUT` | `/reception/clients/{id}` | Edit client name, phone and email; 409 if the phone belongs to another client |
 | `CRUD` | `/reception/bays` | Manage service bays |
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
 | `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
@@ -434,9 +453,10 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `POST` | `/diagnostics/inspections` | Start inspection, least loaded inspector |
 | `GET` | `/diagnostics/inspections?status=` | Inspections filtered by status |
 | `GET` | `/diagnostics/inspections/{id}` | Inspection with faults, CRITICAL first |
-| `POST` | `/diagnostics/inspections/{id}/faults` | Record fault, mechanic by specialization |
+| `POST` | `/diagnostics/inspections/{id}/faults` | Record fault with `partGroup` / `partCategory`, mechanic by the specialization of the group |
 | `DELETE` | `/diagnostics/inspections/{id}/faults/{faultId}` | Remove fault while in progress |
 | `POST` | `/diagnostics/inspections/{id}/complete` | Complete inspection |
+| `GET` | `/diagnostics/visits/works?visitIds=` | Inspections and faults of several visits at once |
 | `GET` | `/diagnostics/visits/{id}/inspection` | Inspection of a visit |
 | `GET` | `/diagnostics/visits/{id}/faults` | Faults of a visit |
 | `POST` | `/diagnostics/visits/{id}/approval` | Client approval per fault |
@@ -473,7 +493,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 |---|---|---|
 | `GET` | `/billing/estimates` | All estimates |
 | `GET` | `/billing/estimates/{visitId}` | Preliminary estimate |
-| `GET` | `/billing/invoices?status=` | Invoices: `UNPAID` · `PARTIALLY_PAID` · `PAID` |
+| `GET` | `/billing/invoices?status=&clientId=` | Invoices: `UNPAID` · `PARTIALLY_PAID` · `PAID`, optionally of one client |
 | `GET` | `/billing/invoices/{visitId}` | Final invoice with payments |
 | `POST` | `/billing/invoices/{id}/pay` | Full or partial payment: `CASH` · `CARD` · `TRANSFER` |
 | `POST` | `/billing/estimates/{visitId}/prepay` | Prepayment for expensive parts, carried over to the invoice |
@@ -491,6 +511,8 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/notifications?visitId=&clientId=&status=` | Notifications sent to clients, newest first: `PENDING` · `SENT` · `FAILED` · `SKIPPED` |
 | `GET` | `/notifications/{id}` | Notification with the full text |
 | `POST` | `/notifications/{id}/retry` | Send a failed notification again |
+| `GET` | `/notifications/staff` | Staff inbox of the current user (by role): latest 30 and the unread count |
+| `POST` | `/notifications/staff/read` | Mark the staff inbox as read |
 </details>
 
 ---

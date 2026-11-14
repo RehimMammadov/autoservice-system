@@ -25,6 +25,9 @@ public class ServiceWorkPart {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Column(nullable = false)
+    private boolean optional;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 }

@@ -1,0 +1,139 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>directions_car</mat-icon>Cars</h2>
+      <p class="card-description">
+        Every car that came to the service. Open a car to see its oil service book and visit history.
+      </p>
+    </div>
+    <div class="tools">
+      <span class="summary-chip">Cars <strong>{{ counts().all }}</strong></span>
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Plate, VIN, car, owner or phone..."
+          aria-label="Search cars"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Car filter">
+    @for (item of tabs; track item.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === item.key"
+        [attr.aria-selected]="tab() === item.key"
+        (click)="tab.set(item.key)"
+      >
+        {{ item.label }} ({{ counts()[item.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Car</th>
+          <th>Owner</th>
+          <th>Year</th>
+          <th>Mileage</th>
+          <th>Engine</th>
+          <th>Visits</th>
+          <th>Last visit</th>
+          <th class="actions"><span class="cdk-visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (cars().state) {
+          @case ('loading') {
+            <tr><td colspan="8" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="8" class="empty muted">
+                Reception service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.summary.car.id) {
+              <tr class="clickable" (click)="open(row.summary)">
+                <td>
+                  <span class="car">
+                    <span class="car-icon"><mat-icon>directions_car</mat-icon></span>
+                    <span class="row-text">
+                      <span class="title">
+                        <span class="plate" [class.removed]="!row.summary.car.plateNumber">{{ row.summary.car.plateNumber ?? 'No plate' }}</span>
+                        <strong>{{ row.summary.car.brand }} {{ row.summary.car.model }}</strong>
+                      </span>
+                      <small class="vin">{{ row.summary.car.vin }}</small>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.summary.car.ownerName }}</span>
+                    <small>{{ row.summary.ownerPhone }}</small>
+                  </span>
+                </td>
+                <td>{{ row.summary.car.manufactureYear ?? '-' }}</td>
+                <td class="num">{{ row.summary.car.mileage | number }} km</td>
+                <td>
+                  <span class="row-text">
+                    <span>
+                      @if (row.summary.car.engineVolume) {
+                        {{ row.summary.car.engineVolume }} L ·
+                      }
+                      {{ row.summary.car.enginePower }} hp
+                    </span>
+                    <small>{{ humanize(row.summary.car.fuelType) }}</small>
+                  </span>
+                </td>
+                <td><span class="visits">{{ row.summary.visits }}</span></td>
+                <td>
+                  @if (row.summary.lastVisitAt) {
+                    <span class="last">
+                      <span class="row-text">
+                        <span>{{ row.summary.lastVisitAt | date: 'dd.MM.yyyy' }}</span>
+                        <small>{{ row.summary.lastVisitAt | date: 'HH:mm' }}</small>
+                      </span>
+                      @if (row.badge) {
+                        <span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="muted">-</span>
+                  }
+                </td>
+                <td class="actions">
+                  <mat-icon class="muted">chevron_right</mat-icon>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty muted">No cars match this search</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (total() > pageSize) {
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      showFirstLastButtons
+      aria-label="Car pages"
+      (page)="pageIndex.set($event.pageIndex)"
+    />
+  }
+</section>

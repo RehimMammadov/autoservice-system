@@ -12,7 +12,13 @@ public interface CarRepository extends JpaRepository<Car, Long> {
     @EntityGraph(attributePaths = "owner")
     Optional<Car> findByPlateNumber(String plateNumber);
 
-    boolean existsByVin(String vin);
+    @EntityGraph(attributePaths = "owner")
+    Optional<Car> findByVin(String vin);
+
+    @EntityGraph(attributePaths = "owner")
+    List<Car> findAllByOrderByPlateNumberAsc();
+
+    List<Car> findByOwnerIdOrderByPlateNumberAsc(Long ownerId);
 
     @EntityGraph(attributePaths = "owner")
     List<Car> findTop10ByPlateNumberContainingOrderByPlateNumberAsc(String plateNumber);

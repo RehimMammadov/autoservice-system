@@ -7,6 +7,7 @@ import com.autoservice.common.event.parts.PartLine;
 import com.autoservice.common.event.repair.DiagnosisCompletedEvent;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.model.FaultPriority;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.common.model.Specialization;
 import com.autoservice.common.model.VisitType;
 import com.autoservice.diagnostics.dto.request.CreateInspectionRequest;
@@ -14,12 +15,14 @@ import com.autoservice.diagnostics.dto.request.FaultRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
 import com.autoservice.diagnostics.dto.response.InspectionResponse;
 import com.autoservice.diagnostics.dto.response.InspectionSummaryResponse;
+import com.autoservice.diagnostics.dto.response.VisitWorksResponse;
 import com.autoservice.diagnostics.entity.Fault;
 import com.autoservice.diagnostics.entity.FaultPart;
 import com.autoservice.diagnostics.entity.Inspection;
 import com.autoservice.diagnostics.entity.Mechanic;
 import com.autoservice.diagnostics.entity.PlannedWork;
 import com.autoservice.diagnostics.entity.ReceptionVisit;
+import com.autoservice.diagnostics.exception.BusinessRuleException;
 import com.autoservice.diagnostics.exception.ConflictException;
 import com.autoservice.diagnostics.exception.NotFoundException;
 import com.autoservice.diagnostics.mapper.FaultMapper;
@@ -93,6 +96,7 @@ public class InspectionService {
         inspection.setVisitId(visitId);
         inspection.setPlateNumber(plateNumber.trim().toUpperCase(Locale.ROOT));
         inspection.setComplaint(complaintOf(complaint, planned));
+        inspection.setClientComplaint(complaint != null && !complaint.isBlank());
         inspection.setVisitType(visitType);
         inspection.setStatus(InspectionStatus.IN_PROGRESS);
         inspection.setInspector(inspector);
@@ -184,20 +188,39 @@ public class InspectionService {
         return faultMapper.toResponses(getByVisit(visitId).getFaultsByPriority());
     }
 
+    @Transactional(readOnly = true)
+    public List<VisitWorksResponse> findWorksByVisits(List<Long> visitIds) {
+        if (visitIds.isEmpty()) {
+            return List.of();
+        }
+        return inspectionRepository.findByVisitIdIn(visitIds).stream()
+                .map(inspection -> new VisitWorksResponse(inspection.getVisitId(), inspection.getId(),
+                        inspection.getStatus(), inspection.getInspector().getFullName(),
+                        faultMapper.toResponses(inspection.getFaultsByPriority())))
+                .toList();
+    }
+
     @Transactional
     public FaultResponse addFault(Long inspectionId, FaultRequest request) {
         Inspection inspection = get(inspectionId);
         requireInProgress(inspection);
-        Mechanic mechanic = mechanicService.pickLeastLoaded(request.category());
+        PartGroup group = request.partCategory() != null ? request.partCategory().group() : request.partGroup();
+        Specialization specialization = group != null ? group.specialization() : request.category();
+        if (specialization == null) {
+            throw new BusinessRuleException("Choose the fault category");
+        }
+        Mechanic mechanic = mechanicService.pickLeastLoaded(specialization);
 
         Fault fault = new Fault();
         fault.setTitle(request.title().trim());
         fault.setDescription(request.description() == null ? null : request.description().trim());
-        fault.setCategory(request.category());
+        fault.setCategory(specialization);
+        fault.setPartGroup(group);
+        fault.setPartCategory(request.partCategory());
         fault.setPriority(request.priority());
         fault.setLaborHours(request.laborHours());
         fault.setMechanic(mechanic);
-        fault.setWarrantyVisitId(warrantyVisit(inspection, request).orElse(null));
+        fault.setWarrantyVisitId(warrantyVisit(inspection, specialization, request.title()).orElse(null));
         if (request.parts() != null) {
             request.parts().stream().map(faultMapper::toPart).forEach(fault.getParts()::add);
         }
@@ -214,10 +237,10 @@ public class InspectionService {
         return faultMapper.toResponse(fault);
     }
 
-    private Optional<Long> warrantyVisit(Inspection inspection, FaultRequest request) {
+    private Optional<Long> warrantyVisit(Inspection inspection, Specialization specialization, String title) {
         Instant since = Instant.now().minus(Duration.ofDays(WARRANTY_DAYS));
         return faultRepository.findWarrantyVisits(inspection.getPlateNumber(), inspection.getId(),
-                        request.category(), request.title().trim(), since)
+                        specialization, title.trim(), since)
                 .stream()
                 .findFirst();
     }

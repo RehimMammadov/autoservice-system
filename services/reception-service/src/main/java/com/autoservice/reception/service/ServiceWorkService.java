@@ -98,6 +98,9 @@ public class ServiceWorkService {
         visitWork.setLaborHours(work.getLaborHours());
         for (ServiceWorkPart slot : work.getParts()) {
             OrderedPartRequest part = chosen.get(slot.getCategory());
+            if (part == null && slot.isOptional()) {
+                continue;
+            }
             if (part == null) {
                 throw new BusinessRuleException("Choose " + slot.getLabel().toLowerCase() + " for " + work.getTitle());
             }

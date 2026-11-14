@@ -4,6 +4,7 @@ import com.autoservice.diagnostics.dto.request.ApprovalRequest;
 import com.autoservice.diagnostics.dto.request.RepairStatusRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
 import com.autoservice.diagnostics.dto.response.InspectionResponse;
+import com.autoservice.diagnostics.dto.response.VisitWorksResponse;
 import com.autoservice.diagnostics.service.InspectionService;
 import com.autoservice.diagnostics.service.RepairFlowService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -28,6 +30,12 @@ public class VisitDiagnosticsController {
 
     private final InspectionService inspectionService;
     private final RepairFlowService repairFlowService;
+
+    @Operation(summary = "Inspections and faults of several visits at once, for client service history")
+    @GetMapping("/works")
+    public List<VisitWorksResponse> findWorks(@RequestParam List<Long> visitIds) {
+        return inspectionService.findWorksByVisits(visitIds);
+    }
 
     @Operation(summary = "Inspection of a visit")
     @GetMapping("/{visitId}/inspection")

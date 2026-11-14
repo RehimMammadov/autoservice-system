@@ -13,6 +13,7 @@ public record InspectionResponse(
         Long visitId,
         String plateNumber,
         String complaint,
+        boolean clientComplaint,
         VisitType visitType,
         InspectionStatus status,
         Long inspectorId,

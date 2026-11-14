@@ -8,10 +8,6 @@
   inset: 0 0 auto;
 }
 
-.upper {
-  text-transform: uppercase;
-}
-
 .full {
   width: 100%;
 }
@@ -37,6 +33,11 @@
     color: inherit;
     font-weight: 600;
   }
+}
+
+.notice-warning {
+  background: #fff4e0;
+  color: #b45309;
 }
 
 .notice-error {
@@ -113,6 +114,17 @@
   width: 130px;
   padding-top: 16px;
   font-weight: 500;
+}
+
+.slot-label.optional {
+  padding-top: 8px;
+  margin-left: -10px;
+  margin-right: 10px;
+}
+
+.skipped {
+  padding: 16px 0;
+  font-size: 13px;
 }
 
 .brand {

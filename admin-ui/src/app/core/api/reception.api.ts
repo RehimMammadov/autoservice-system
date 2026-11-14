@@ -5,7 +5,10 @@ import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
 import {
   Car,
   CarHistory,
+  CarSummary,
   Client,
+  ClientHistory,
+  ClientSummary,
   CreateVisitRequest,
   ServiceWork,
   VisitDetails,
@@ -46,12 +49,32 @@ export class ReceptionApi {
     });
   }
 
+  carByVin(vin: string): Observable<Car> {
+    return this.http.get<Car>(`/api/reception/cars/vin/${encodeURIComponent(vin)}`, quiet());
+  }
+
+  carsOverview(): Observable<CarSummary[]> {
+    return this.http.get<CarSummary[]>('/api/reception/cars/overview');
+  }
+
   carHistory(plate: string): Observable<CarHistory> {
     return this.http.get<CarHistory>(`/api/reception/cars/${encodeURIComponent(plate)}/history`, quiet());
   }
 
   serviceWorks(): Observable<ServiceWork[]> {
     return this.http.get<ServiceWork[]>('/api/reception/service-works', quiet());
+  }
+
+  clientsOverview(): Observable<ClientSummary[]> {
+    return this.http.get<ClientSummary[]>('/api/reception/clients/overview');
+  }
+
+  clientHistory(id: number): Observable<ClientHistory> {
+    return this.http.get<ClientHistory>(`/api/reception/clients/${id}/history`);
+  }
+
+  updateClient(id: number, client: { fullName: string; phone: string; email: string | null }): Observable<Client> {
+    return this.http.put<Client>(`/api/reception/clients/${id}`, client, quiet());
   }
 
   client(id: number): Observable<Client> {

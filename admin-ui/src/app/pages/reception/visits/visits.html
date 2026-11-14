@@ -76,11 +76,14 @@
                   <span class="visit-cell">
                     <span class="visit-id">#{{ row.visit.id }}</span>
                     <span class="row-text">
-                      @if (row.visit.visitType === 'SERVICE') {
-                        <span class="badge badge-primary type" [title]="row.visit.reason ?? ''">Service</span>
-                      } @else {
-                        <span class="badge badge-danger type" [title]="row.visit.reason ?? ''">Complaint</span>
-                      }
+                      <span class="type-badges" [title]="row.visit.reason ?? ''">
+                        @if (row.visit.visitType === 'SERVICE') {
+                          <span class="badge badge-primary type">Service</span>
+                        }
+                        @if (row.visit.visitType !== 'SERVICE' || row.visit.complaint) {
+                          <span class="badge badge-danger type">Complaint</span>
+                        }
+                      </span>
                       <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
                     </span>
                   </span>

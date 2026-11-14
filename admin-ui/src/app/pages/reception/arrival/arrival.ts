@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormArray,
@@ -34,6 +34,7 @@ import {
   tap,
 } from 'rxjs';
 import {
+  Car,
   CarHistory,
   Client,
   CreateVisitRequest,
@@ -48,12 +49,33 @@ import {
 import { PartsApi } from '../../../core/api/parts.api';
 import { ReceptionApi } from '../../../core/api/reception.api';
 import { errorMessage } from '../../../core/http/problem';
+import { TextCaseDirective, VolumeInputDirective } from '../../../core/ui/input-format';
 import { humanize } from '../../../core/ui/labels';
 import { Notifier } from '../../../core/ui/notifier';
 
 const PLATE = /^[A-Za-z0-9-]{4,12}$/;
 const VIN = /^[A-HJ-NPR-Za-hj-npr-z0-9]{17}$/;
 const PHONE = /^\+?[0-9]{7,15}$/;
+
+export function plateChanges(plate: string, vin: string, plateCar: Car | null, vinCar: Car | null): string[] {
+  if (!VIN.test(vin)) {
+    return [];
+  }
+  const notes: string[] = [];
+  if (plateCar && plateCar.vin !== vin) {
+    const name = `${plateCar.brand} ${plateCar.model}`;
+    notes.push(
+      `Plate ${plate} is now on ${name} (VIN ${plateCar.vin}). It moves to this car, the ${name} keeps its history without a plate.`,
+    );
+  }
+  if (vinCar && vinCar.vin === vin && vinCar.plateNumber !== plate) {
+    const current = vinCar.plateNumber ? `plate ${vinCar.plateNumber}` : 'no plate';
+    notes.push(
+      `This VIN is ${vinCar.brand} ${vinCar.model} with ${current}. The plate changes to ${plate}, all its history is kept.`,
+    );
+  }
+  return notes;
+}
 const HOME_COUNTRY_CODE = '+994';
 const NO_BRAND = 'No brand';
 
@@ -66,6 +88,8 @@ type Lookup =
 type SlotGroup = FormGroup<{
   category: FormControl<PartCategory>;
   label: FormControl<string>;
+  optional: FormControl<boolean>;
+  included: FormControl<boolean>;
   brand: FormControl<string>;
   partNumber: FormControl<string>;
   quantity: FormControl<number>;
@@ -105,6 +129,8 @@ const atLeastOne = (control: AbstractControl): ValidationErrors | null =>
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    TextCaseDirective,
+    VolumeInputDirective,
   ],
   templateUrl: './arrival.html',
   styleUrl: './arrival.scss',
@@ -142,7 +168,7 @@ export class ArrivalPage {
   });
   protected readonly lastMileage = computed(() => {
     const current = this.lookup();
-    return current.state === 'known' ? current.history.car.mileage : null;
+    return this.sameCar()?.mileage ?? null;
   });
 
   protected readonly form = this.fb.group({
@@ -182,6 +208,48 @@ export class ArrivalPage {
     initialValue: 'REPAIR' as VisitType,
   });
 
+  private readonly plateValue = toSignal(
+    this.form.controls.car.controls.plateNumber.valueChanges.pipe(map((value) => value.trim().toUpperCase())),
+    { initialValue: '' },
+  );
+
+  private readonly vinValue = toSignal(
+    this.form.controls.car.controls.vin.valueChanges.pipe(
+      map((value) => value.trim().toUpperCase()),
+      debounceTime(400),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
+
+  private readonly vinCar = toSignal(
+    toObservable(this.vinValue).pipe(
+      switchMap((vin) =>
+        VIN.test(vin) ? this.api.carByVin(vin).pipe(catchError(() => of<Car | null>(null))) : of<Car | null>(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  private readonly plateCar = computed(() => {
+    const lookup = this.lookup();
+    return lookup.state === 'known' ? lookup.history.car : null;
+  });
+
+  protected readonly plateNotes = computed(() =>
+    plateChanges(this.plateValue(), this.vinValue(), this.plateCar(), this.vinCar()),
+  );
+
+  private readonly sameCar = computed(() => {
+    const vin = this.vinValue();
+    const plateCar = this.plateCar();
+    const vinCar = this.vinCar();
+    if (plateCar && plateCar.vin === vin) {
+      return plateCar;
+    }
+    return vinCar && vinCar.vin === vin ? vinCar : null;
+  });
+
   private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
 
   protected readonly summary = computed(() => {
@@ -192,6 +260,9 @@ export class ArrivalPage {
     for (const group of this.works.controls) {
       hours += Number(catalog.get(group.controls.code.value)?.laborHours ?? 0);
       for (const slot of group.controls.slots.controls) {
+        if (!slot.controls.included.value) {
+          continue;
+        }
         const product = this.product(slot.controls.category.value, slot.controls.partNumber.value);
         parts += product ? Number(product.price) * slot.controls.quantity.value : 0;
       }
@@ -200,6 +271,12 @@ export class ArrivalPage {
   });
 
   constructor() {
+    effect(() => {
+      const known = this.sameCar();
+      this.car.mileage.setValidators([Validators.required, Validators.min(known?.mileage ?? 0)]);
+      this.car.mileage.updateValueAndValidity();
+    });
+
     this.works.disable();
 
     this.form.controls.visitType.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
@@ -248,8 +325,6 @@ export class ArrivalPage {
             ),
             catchError(() => {
               this.lookup.set({ state: 'new' });
-              this.car.mileage.setValidators([Validators.required, Validators.min(0)]);
-              this.car.mileage.updateValueAndValidity();
               return EMPTY;
             }),
           ),
@@ -341,14 +416,16 @@ export class ArrivalPage {
       works: service
         ? this.works.controls.map((group) => ({
             code: group.controls.code.value,
-            parts: group.controls.slots.controls.map((slot) => ({
-              category: slot.controls.category.value,
-              partNumber: slot.controls.partNumber.value,
-              partName:
-                this.product(slot.controls.category.value, slot.controls.partNumber.value)?.name ??
-                slot.controls.partNumber.value,
-              quantity: slot.controls.quantity.value,
-            })),
+            parts: group.controls.slots.controls
+              .filter((slot) => slot.controls.included.value)
+              .map((slot) => ({
+                category: slot.controls.category.value,
+                partNumber: slot.controls.partNumber.value,
+                partName:
+                  this.product(slot.controls.category.value, slot.controls.partNumber.value)?.name ??
+                  slot.controls.partNumber.value,
+                quantity: slot.controls.quantity.value,
+              })),
           }))
         : [],
     };
@@ -369,10 +446,21 @@ export class ArrivalPage {
       });
   }
 
+  protected includeChanged(slot: SlotGroup, included: boolean): void {
+    const { brand, partNumber } = slot.controls;
+    slot.controls.included.setValue(included);
+    for (const control of [brand, partNumber]) {
+      control.setValidators(included ? Validators.required : null);
+      control.updateValueAndValidity();
+    }
+  }
+
   private slotGroup(slot: ServiceWorkSlot): SlotGroup {
     return this.fb.group({
       category: this.fb.control(slot.category),
       label: this.fb.control(slot.label),
+      optional: this.fb.control(slot.optional),
+      included: this.fb.control(true),
       brand: this.fb.control('', Validators.required),
       partNumber: this.fb.control('', Validators.required),
       quantity: this.fb.control(slot.quantity, [Validators.required, Validators.min(1), Validators.max(20)]),
@@ -400,8 +488,6 @@ export class ArrivalPage {
       engineVolume: car.engineVolume,
       enginePower: car.enginePower,
     });
-    this.car.mileage.setValidators([Validators.required, Validators.min(car.mileage)]);
-    this.car.mileage.updateValueAndValidity();
     if (owner) {
       this.form.controls.client.patchValue({
         fullName: owner.fullName,

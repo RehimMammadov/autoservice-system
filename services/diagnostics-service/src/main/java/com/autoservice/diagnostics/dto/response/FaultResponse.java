@@ -1,6 +1,8 @@
 package com.autoservice.diagnostics.dto.response;
 
 import com.autoservice.common.model.FaultPriority;
+import com.autoservice.common.model.PartCategory;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.common.model.Specialization;
 import com.autoservice.diagnostics.model.ApprovalStatus;
 
@@ -13,6 +15,10 @@ public record FaultResponse(
         String title,
         String description,
         Specialization category,
+        PartGroup partGroup,
+        String partGroupLabel,
+        PartCategory partCategory,
+        String partCategoryLabel,
         FaultPriority priority,
         BigDecimal laborHours,
         ApprovalStatus approval,

@@ -21,7 +21,6 @@ public interface VisitMapper {
     @Mapping(target = "clientName", source = "client.fullName")
     @Mapping(target = "clientPhone", source = "client.phone")
     @Mapping(target = "carId", source = "car.id")
-    @Mapping(target = "plateNumber", source = "car.plateNumber")
     @Mapping(target = "brand", source = "car.brand")
     @Mapping(target = "model", source = "car.model")
     @Mapping(target = "bayId", source = "bay.id")

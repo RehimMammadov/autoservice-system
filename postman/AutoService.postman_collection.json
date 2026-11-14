@@ -90,10 +90,10 @@
                     "visits"
                   ]
                 },
-                "description": "Routine works from the catalog, no complaint needed. One product per part slot of every work. Works are approved in advance.",
+                "description": "Routine works from the catalog. One product per part slot of every work, the oil filter is optional. Works are approved in advance. An optional complaint makes it Service + Complaint: the faults found for it wait for the client approval.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"client\": {\n    \"fullName\": \"Nigar Huseynova\",\n    \"phone\": \"+994552223344\",\n    \"email\": null\n  },\n  \"car\": {\n    \"plateNumber\": \"77-SV-021\",\n    \"vin\": \"WVWZZZ1KZ6W123456\",\n    \"brand\": \"Volkswagen\",\n    \"model\": \"Golf\",\n    \"manufactureYear\": 2018,\n    \"mileage\": 91000,\n    \"fuelType\": \"PETROL\",\n    \"engineVolume\": 1.4,\n    \"enginePower\": 150\n  },\n  \"visitType\": \"SERVICE\",\n  \"complaint\": \"Use only Castrol oil\",\n  \"works\": [\n    {\n      \"code\": \"OIL_CHANGE\",\n      \"parts\": [\n        {\n          \"category\": \"ENGINE_OIL\",\n          \"partNumber\": \"OIL-CAS-EDGE-530\",\n          \"partName\": \"Castrol EDGE 5W-30, 4 L\",\n          \"quantity\": 2\n        },\n        {\n          \"category\": \"OIL_FILTER\",\n          \"partNumber\": \"FLT-OIL-MAH-OC90\",\n          \"partName\": \"Mahle OC 90 oil filter\"\n        }\n      ]\n    },\n    {\n      \"code\": \"SPARK_PLUGS\",\n      \"parts\": [\n        {\n          \"category\": \"SPARK_PLUG\",\n          \"partNumber\": \"SPK-NGK-IRIX\",\n          \"partName\": \"NGK Iridium IX spark plug\"\n        }\n      ]\n    },\n    {\n      \"code\": \"WHEEL_ALIGNMENT\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"client\": {\n    \"fullName\": \"Nigar Huseynova\",\n    \"phone\": \"+994552223344\",\n    \"email\": null\n  },\n  \"car\": {\n    \"plateNumber\": \"77-SV-021\",\n    \"vin\": \"WVWZZZ1KZ6W123456\",\n    \"brand\": \"Volkswagen\",\n    \"model\": \"Golf\",\n    \"manufactureYear\": 2018,\n    \"mileage\": 91000,\n    \"fuelType\": \"PETROL\",\n    \"engineVolume\": 1.4,\n    \"enginePower\": 150\n  },\n  \"visitType\": \"SERVICE\",\n  \"complaint\": \"Noise from the front when braking\",\n  \"works\": [\n    {\n      \"code\": \"OIL_CHANGE\",\n      \"parts\": [\n        {\n          \"category\": \"ENGINE_OIL\",\n          \"partNumber\": \"OIL-CAS-EDGE-530\",\n          \"partName\": \"Castrol EDGE 5W-30, 4 L\",\n          \"quantity\": 2\n        },\n        {\n          \"category\": \"OIL_FILTER\",\n          \"partNumber\": \"FLT-OIL-MAH-OC90\",\n          \"partName\": \"Mahle OC 90 oil filter\"\n        }\n      ]\n    },\n    {\n      \"code\": \"SPARK_PLUGS\",\n      \"parts\": [\n        {\n          \"category\": \"SPARK_PLUG\",\n          \"partNumber\": \"SPK-NGK-IRIX\",\n          \"partName\": \"NGK Iridium IX spark plug\"\n        }\n      ]\n    },\n    {\n      \"code\": \"WHEEL_ALIGNMENT\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -367,6 +367,49 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "Car By VIN",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/vin/JTNB11HK103456789",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "vin",
+                    "JTNB11HK103456789"
+                  ]
+                },
+                "description": "Car by VIN. Reception uses it to warn that a known car comes with a new plate. 404 for an unknown VIN."
+              },
+              "response": []
+            },
+            {
+              "name": "Cars Overview",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/overview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "overview"
+                  ]
+                },
+                "description": "All cars with owner, visit count, last visit and its status, newest visit first. Admin and cashier through the gateway."
+              },
+              "response": []
             }
           ]
         },
@@ -408,6 +451,84 @@
                     "clients",
                     "1"
                   ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Clients Overview",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/clients/overview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "clients",
+                    "overview"
+                  ]
+                },
+                "description": "Clients with cars, visit count and last visit, newest visit first. Admin only through the gateway."
+              },
+              "response": []
+            },
+            {
+              "name": "Client History",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/clients/1/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "clients",
+                    "1",
+                    "history"
+                  ]
+                },
+                "description": "Client, all cars and all visits with works. Admin only through the gateway."
+              },
+              "response": []
+            },
+            {
+              "name": "Update Client",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/clients/1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "clients",
+                    "1"
+                  ]
+                },
+                "description": "409 if the phone belongs to another client. Empty email is saved as null.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Elvin Aliyev\",\n  \"phone\": \"+994501112233\",\n  \"email\": \"elvin.aliyev@example.com\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
                 }
               },
               "response": []
@@ -1007,10 +1128,10 @@
                     "faults"
                   ]
                 },
-                "description": "category: ENGINE, ELECTRICAL, SUSPENSION, BODY. priority: CRITICAL, RECOMMENDED, CAN_WAIT.",
+                "description": "partGroup and partCategory come from GET /api/parts/categories; the mechanic specialization (category) follows from the group. category alone (ENGINE, ELECTRICAL, SUSPENSION, BODY) still works. priority: CRITICAL, RECOMMENDED, CAN_WAIT.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"title\": \"Brake pads worn\",\n  \"description\": \"Front brake pads are worn, 2 mm left\",\n  \"category\": \"SUSPENSION\",\n  \"priority\": \"CRITICAL\",\n  \"laborHours\": 1.5,\n  \"parts\": [\n    {\n      \"partNumber\": \"BRK-PAD-001\",\n      \"partName\": \"Brake pads, front set\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"title\": \"Brake pads worn\",\n  \"description\": \"Front brake pads are worn, 2 mm left\",\n  \"partGroup\": \"BRAKES\",\n  \"partCategory\": \"BRAKE_PADS\",\n  \"priority\": \"CRITICAL\",\n  \"laborHours\": 1.5,\n  \"parts\": [\n    {\n      \"partNumber\": \"BRK-PAD-001\",\n      \"partName\": \"Brake pads, front set\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1084,6 +1205,33 @@
         {
           "name": "Visit Diagnostics",
           "item": [
+            {
+              "name": "Visits Works",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/visits/works?visitIds=1,2,3",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "visits",
+                    "works"
+                  ],
+                  "query": [
+                    {
+                      "key": "visitIds",
+                      "value": "1,2,3"
+                    }
+                  ]
+                },
+                "description": "Inspections and faults of several visits at once, for the client service history."
+              },
+              "response": []
+            },
             {
               "name": "Get Visit Inspection",
               "request": {
@@ -2452,6 +2600,37 @@
               "response": []
             },
             {
+              "name": "Client Invoices",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices?clientId=1",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices"
+                  ],
+                  "query": [
+                    {
+                      "key": "clientId",
+                      "value": "1"
+                    },
+                    {
+                      "key": "status",
+                      "value": "PAID",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "All invoices of one client, newest first."
+              },
+              "response": []
+            },
+            {
               "name": "Get Visit Invoice",
               "request": {
                 "method": "GET",
@@ -2885,6 +3064,70 @@
                   ]
                 },
                 "description": "Only FAILED notifications (409 otherwise)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Staff Notifications",
+          "item": [
+            {
+              "name": "Staff Inbox",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-User-Name",
+                    "value": "warehouse"
+                  },
+                  {
+                    "key": "X-User-Roles",
+                    "value": "WAREHOUSE"
+                  }
+                ],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications/staff",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications",
+                    "staff"
+                  ]
+                },
+                "description": "In-app notifications for the roles of the user (bell in the admin header): supplier deliveries, missing and arrived parts, approvals, ready cars, paid invoices. Through the gateway the user comes from the JWT; calling the service directly, set X-User-Name and X-User-Roles."
+              },
+              "response": []
+            },
+            {
+              "name": "Mark Staff Notifications Read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-User-Name",
+                    "value": "warehouse"
+                  },
+                  {
+                    "key": "X-User-Roles",
+                    "value": "WAREHOUSE"
+                  }
+                ],
+                "url": {
+                  "raw": "{{notificationUrl}}/api/notifications/staff/read",
+                  "host": [
+                    "{{notificationUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "notifications",
+                    "staff",
+                    "read"
+                  ]
+                },
+                "description": "Marks all notifications of the user as read, unread becomes 0."
               },
               "response": []
             }

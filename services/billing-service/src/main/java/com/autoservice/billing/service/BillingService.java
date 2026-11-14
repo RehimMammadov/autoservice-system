@@ -149,11 +149,16 @@ public class BillingService {
     }
 
     @Transactional(readOnly = true)
-    public List<BillingDocumentResponse> findAll(DocumentKind kind, DocumentStatus status) {
-        List<BillingDocument> documents = status == null
+    public List<BillingDocumentResponse> findAll(DocumentKind kind, DocumentStatus status, Long clientId) {
+        List<BillingDocument> documents = clientId != null
+                ? documentRepository.findByKindAndClientIdOrderByIssuedAtDesc(kind, clientId)
+                : status == null
                 ? documentRepository.findByKindOrderByIssuedAtDesc(kind)
                 : documentRepository.findByKindAndStatusOrderByIssuedAtDesc(kind, status);
-        return documents.stream().map(billingMapper::toSummary).toList();
+        return documents.stream()
+                .filter(document -> status == null || document.getStatus() == status)
+                .map(billingMapper::toSummary)
+                .toList();
     }
 
     private BigDecimal register(BillingDocument document, PaymentRequest request) {

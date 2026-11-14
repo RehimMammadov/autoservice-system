@@ -67,6 +67,9 @@
                   <strong>#{{ row.inspection.id }}</strong>
                   @if (row.inspection.visitType === 'SERVICE') {
                     <span class="badge badge-primary type">Service</span>
+                    @if (row.inspection.clientComplaint) {
+                      <span class="badge badge-danger type">Complaint</span>
+                    }
                   }
                 </td>
                 <td>

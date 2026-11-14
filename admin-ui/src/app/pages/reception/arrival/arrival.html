@@ -20,7 +20,7 @@
   <div class="form-grid" formGroupName="car">
     <mat-form-field appearance="outline">
       <mat-label>Plate number</mat-label>
-      <input matInput formControlName="plateNumber" autocomplete="off" class="upper" autofocus />
+      <input matInput formControlName="plateNumber" appTextCase="upper" autocomplete="off" autofocus />
       @if (plateHint(); as hint) {
         <mat-hint>{{ hint }}</mat-hint>
       }
@@ -33,7 +33,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>VIN</mat-label>
-      <input matInput formControlName="vin" autocomplete="off" class="upper" maxlength="17" />
+      <input matInput formControlName="vin" appTextCase="upper" autocomplete="off" maxlength="17" />
       <mat-hint align="end">{{ car.vin.value.length }}/17</mat-hint>
       @if (car.vin.hasError('pattern')) {
         <mat-error>17 characters, without I, O, Q</mat-error>
@@ -44,7 +44,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Brand</mat-label>
-      <input matInput formControlName="brand" />
+      <input matInput formControlName="brand" appTextCase="title" />
       @if (car.brand.hasError('required')) {
         <mat-error>Brand is required</mat-error>
       }
@@ -52,7 +52,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Model</mat-label>
-      <input matInput formControlName="model" />
+      <input matInput formControlName="model" appTextCase="title" />
       @if (car.model.hasError('required')) {
         <mat-error>Model is required</mat-error>
       }
@@ -90,7 +90,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Engine volume, L</mat-label>
-      <input matInput type="number" step="0.1" formControlName="engineVolume" />
+      <input matInput appVolume inputmode="decimal" maxlength="3" placeholder="2.0" formControlName="engineVolume" />
       @if (car.engineVolume.disabled) {
         <mat-hint>Not used for electric cars</mat-hint>
       }
@@ -119,12 +119,18 @@
       </p>
     }
   }
+  @for (note of plateNotes(); track note) {
+    <p class="notice notice-warning" role="alert">
+      <mat-icon>swap_horiz</mat-icon>
+      <span>{{ note }}</span>
+    </p>
+  }
 
   <h3 class="section-title"><mat-icon>person</mat-icon>Client</h3>
   <div class="form-grid" formGroupName="client">
     <mat-form-field appearance="outline">
       <mat-label>Full name</mat-label>
-      <input matInput formControlName="fullName" autocomplete="name" />
+      <input matInput formControlName="fullName" appTextCase="title" autocomplete="name" />
       @if (client.fullName.hasError('required')) {
         <mat-error>Name is required</mat-error>
       }
@@ -195,8 +201,20 @@
               <div class="slots">
                 @for (slot of group.controls.slots.controls; track slot) {
                   <div class="slot" [formGroup]="slot">
-                    <span class="slot-label">{{ slot.controls.label.value }}</span>
-                    @if (loaded(slot.controls.category.value)) {
+                    @if (slot.controls.optional.value) {
+                      <mat-checkbox
+                        class="slot-label optional"
+                        [checked]="slot.controls.included.value"
+                        (change)="includeChanged(slot, $event.checked)"
+                      >
+                        {{ slot.controls.label.value }}
+                      </mat-checkbox>
+                    } @else {
+                      <span class="slot-label">{{ slot.controls.label.value }}</span>
+                    }
+                    @if (!slot.controls.included.value) {
+                      <span class="skipped muted">Not replaced this time</span>
+                    } @else if (loaded(slot.controls.category.value)) {
                       <mat-form-field appearance="outline" class="brand">
                         <mat-label>Brand</mat-label>
                         <mat-select formControlName="brand" (selectionChange)="brandChanged(slot)">
@@ -267,9 +285,18 @@
 
   <mat-form-field appearance="outline" class="full">
     <mat-label>
-      {{ visitType() === 'SERVICE' ? 'Note from the client (optional)' : 'What does the client report?' }}
+      {{ visitType() === 'SERVICE' ? 'Complaint (optional)' : 'What does the client report?' }}
     </mat-label>
-    <textarea matInput formControlName="complaint" rows="3" maxlength="500"></textarea>
+    <textarea
+      matInput
+      formControlName="complaint"
+      rows="3"
+      maxlength="500"
+      [placeholder]="visitType() === 'SERVICE' ? 'e.g. noise from the front when braking' : ''"
+    ></textarea>
+    @if (visitType() === 'SERVICE') {
+      <mat-hint>With a complaint the mechanic also looks for its cause, the client approves the extra repairs</mat-hint>
+    }
     <mat-hint align="end">{{ form.controls.complaint.value.length }}/500</mat-hint>
     @if (form.controls.complaint.hasError('required')) {
       <mat-error>Complaint is required for a repair</mat-error>

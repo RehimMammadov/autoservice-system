@@ -43,10 +43,23 @@ export const routes: Routes = [
           },
           {
             path: 'cars',
-            title: 'Car history | AutoService',
-            data: { title: 'Car history' },
-            loadComponent: () =>
-              import('./pages/reception/car-history/car-history').then((m) => m.CarHistoryPage),
+            title: 'Cars | AutoService',
+            data: { title: 'Cars' },
+            loadComponent: () => import('./pages/reception/cars/cars').then((m) => m.CarsPage),
+          },
+          {
+            path: 'clients',
+            title: 'Clients | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Clients', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () => import('./pages/reception/clients/clients').then((m) => m.ClientsPage),
+          },
+          {
+            path: 'clients/:id',
+            title: 'Client | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Client', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () => import('./pages/reception/clients/client').then((m) => m.ClientPage),
           },
           {
             path: 'notifications',

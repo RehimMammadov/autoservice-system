@@ -31,6 +31,9 @@ public class NotificationService {
 
     @Transactional
     public void onEvent(DomainEvent event) {
+        if (event.visitId() == null) {
+            return;
+        }
         VisitContact contact = remember(event);
         composer.compose(event, contact).ifPresent(message -> {
             Notification notification = new Notification();
