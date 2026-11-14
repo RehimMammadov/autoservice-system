@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +20,8 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
 
     @EntityGraph(attributePaths = {"inspector", "faults"})
     Optional<Inspection> findByVisitId(Long visitId);
+
+    List<Inspection> findByVisitIdIn(Collection<Long> visitIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Inspection i where i.visitId = :visitId")

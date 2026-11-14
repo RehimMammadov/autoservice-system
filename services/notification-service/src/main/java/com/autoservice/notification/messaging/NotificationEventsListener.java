@@ -4,6 +4,7 @@ import com.autoservice.common.event.DomainEvent;
 import com.autoservice.common.messaging.KafkaTopics;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.notification.service.NotificationService;
+import com.autoservice.notification.service.StaffNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -21,6 +22,7 @@ public class NotificationEventsListener {
 
     private final IdempotentEventProcessor processor;
     private final NotificationService notificationService;
+    private final StaffNotificationService staffNotificationService;
 
     @KafkaListener(topics = {KafkaTopics.CAR_EVENTS, KafkaTopics.REPAIR_EVENTS, KafkaTopics.PARTS_EVENTS,
             KafkaTopics.BILLING_EVENTS})
@@ -30,7 +32,10 @@ public class NotificationEventsListener {
         try {
             log.debug("Received {} for visit {} from {}-{} offset {}", event.getClass().getSimpleName(),
                     event.visitId(), record.topic(), record.partition(), record.offset());
-            processor.process(event, record.topic(), () -> notificationService.onEvent(event));
+            processor.process(event, record.topic(), () -> {
+                notificationService.onEvent(event);
+                staffNotificationService.onEvent(event);
+            });
         } finally {
             MDC.remove(MessageHeaders.MDC_CORRELATION_ID);
         }

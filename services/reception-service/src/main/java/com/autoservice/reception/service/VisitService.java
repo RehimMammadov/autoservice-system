@@ -8,6 +8,7 @@ import com.autoservice.common.model.VisitStatus;
 import com.autoservice.reception.dto.request.CancelVisitRequest;
 import com.autoservice.reception.dto.request.CreateVisitRequest;
 import com.autoservice.reception.dto.response.CarHistoryResponse;
+import com.autoservice.reception.dto.response.ClientHistoryResponse;
 import com.autoservice.reception.dto.response.CarsInServiceResponse;
 import com.autoservice.reception.dto.response.VisitResponse;
 import com.autoservice.reception.entity.Car;
@@ -17,8 +18,10 @@ import com.autoservice.reception.entity.VisitWork;
 import com.autoservice.reception.exception.ConflictException;
 import com.autoservice.reception.exception.NotFoundException;
 import com.autoservice.reception.mapper.CarMapper;
+import com.autoservice.reception.mapper.ClientMapper;
 import com.autoservice.reception.mapper.VisitMapper;
 import com.autoservice.reception.messaging.BayMapChangedEvent;
+import com.autoservice.reception.repository.CarRepository;
 import com.autoservice.reception.repository.VisitRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +57,8 @@ public class VisitService {
     private final BayAssignmentService bayAssignmentService;
     private final QueueService queueService;
     private final ServiceWorkService serviceWorkService;
+    private final CarRepository carRepository;
+    private final ClientMapper clientMapper;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
@@ -72,6 +78,7 @@ public class VisitService {
                 ? null : request.complaint().trim());
         works.forEach(visit::addWork);
         visit.setMileage(car.getMileage());
+        visit.setPlateNumber(car.getPlateNumber());
         visit.setStatus(VisitStatus.WAITING_BAY);
         Visit saved = visitRepository.save(visit);
 
@@ -239,8 +246,8 @@ public class VisitService {
     public CarHistoryResponse findCarHistory(String plateNumber) {
         Car car = carService.getByPlate(plateNumber);
         List<VisitResponse> visits = withQueuePositions(visitMapper.toResponses(
-                visitRepository.findByCarPlateNumberOrderByArrivedAtDesc(car.getPlateNumber())));
-        return new CarHistoryResponse(carMapper.toResponse(car), visits.size(), visits);
+                visitRepository.findByCarIdOrderByArrivedAtDesc(car.getId())));
+        return new CarHistoryResponse(carMapper.toResponse(car), visits.size(), visits, carService.plateHistory(car));
     }
 
     private CarArrivedEvent.OrderedWork toOrderedWork(VisitWork work) {
@@ -249,6 +256,19 @@ public class VisitService {
                         .map(part -> new CarArrivedEvent.OrderedPart(part.getPartNumber(), part.getPartName(),
                                 part.getQuantity()))
                         .toList());
+    }
+
+    @Transactional(readOnly = true)
+    public ClientHistoryResponse findClientHistory(Long clientId) {
+        Client client = clientService.get(clientId);
+        List<Visit> visits = visitRepository.findByClientIdOrderByArrivedAtDesc(clientId);
+        Map<Long, Car> cars = new LinkedHashMap<>();
+        carRepository.findByOwnerIdOrderByPlateNumberAsc(clientId).forEach(car -> cars.put(car.getId(), car));
+        visits.forEach(visit -> cars.putIfAbsent(visit.getCar().getId(), visit.getCar()));
+        List<VisitResponse> responses = withQueuePositions(visitMapper.toResponses(visits));
+        return new ClientHistoryResponse(clientMapper.toResponse(client),
+                cars.values().stream().map(carMapper::toResponse).toList(),
+                visits.stream().filter(visit -> visit.getStatus() != VisitStatus.CANCELLED).count(), responses);
     }
 
     private Visit getForUpdate(Long id) {

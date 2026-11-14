@@ -1,5 +1,8 @@
 package com.autoservice.parts.service;
 
+import com.autoservice.common.event.parts.SupplierOrderDeliveredEvent;
+import com.autoservice.common.event.parts.SupplierOrderPlacedEvent;
+import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.parts.dto.request.NewPartOrderRequest;
 import com.autoservice.parts.dto.request.SupplierOrderCreateRequest;
 import com.autoservice.parts.dto.response.SparePartResponse;
@@ -21,6 +24,8 @@ import com.autoservice.parts.repository.SupplierOrderRepository;
 import com.autoservice.parts.repository.SupplierRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +58,7 @@ public class SupplierOrderService {
     private final SupplierMapper supplierMapper;
     private final SupplierRepository supplierRepository;
     private final SparePartService sparePartService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void placeAutomatic(SupplierOrderRequest request) {
@@ -78,6 +84,9 @@ public class SupplierOrderService {
         SupplierOffer offer = offers.stream().min(policy).orElseThrow();
         int quantity = Math.max(part.getReorderQuantity(), request.shortage());
         SupplierOrder order = create(part, offer, quantity, request.reason());
+        eventPublisher.publishEvent(SupplierOrderPlacedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                order.getId(), part.getPartNumber(), part.getName(), quantity, offer.getSupplier().getName(),
+                request.reason().name(), order.getExpectedAt()));
         log.info("Supplier order {} placed automatically: {} x{} from {} at {} ({} policy, expected {})",
                 order.getId(), part.getPartNumber(), quantity, offer.getSupplier().getName(), offer.getPrice(),
                 policy == FASTEST ? "fastest" : "cheapest", order.getExpectedAt());
@@ -126,6 +135,9 @@ public class SupplierOrderService {
                 order.getQuantity(), order.getSupplier().getName(), part.getStockQuantity());
         reservationService.fulfillWaiting(part);
         supplierOrderRepository.flush();
+        eventPublisher.publishEvent(SupplierOrderDeliveredEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                order.getId(), part.getPartNumber(), part.getName(), order.getQuantity(),
+                order.getSupplier().getName(), part.getStockQuantity(), part.getAvailableQuantity()));
         stockMonitor.check(part);
         return supplierMapper.toResponse(order);
     }

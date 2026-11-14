@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .pathMatchers(BearerTokenConverter.WEBSOCKET_PATH, BearerTokenConverter.WEBSOCKET_PATH + "/**").authenticated()
 
                         .pathMatchers(HttpMethod.POST, "/api/reception/visits/*/release").hasAnyRole(roles(ADMIN, CASHIER))
+                        .pathMatchers(HttpMethod.GET, "/api/reception/clients/overview", "/api/reception/clients/*/history").hasRole(ADMIN.name())
+                        .pathMatchers(HttpMethod.GET, "/api/reception/cars/overview").hasAnyRole(roles(ADMIN, CASHIER))
                         .pathMatchers(HttpMethod.GET, "/api/reception/**").authenticated()
                         .pathMatchers("/api/reception/**").hasRole(ADMIN.name())
 
@@ -82,6 +84,7 @@ public class SecurityConfig {
                         .pathMatchers("/api/billing/dead-letters/**").hasRole(ADMIN.name())
                         .pathMatchers("/api/billing/**").hasAnyRole(roles(ADMIN, CASHIER))
 
+                        .pathMatchers("/api/notifications/staff", "/api/notifications/staff/**").authenticated()
                         .pathMatchers("/api/notifications/**").hasRole(ADMIN.name())
 
                         .anyExchange().authenticated())

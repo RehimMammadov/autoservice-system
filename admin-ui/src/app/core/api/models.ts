@@ -71,6 +71,7 @@ export interface InspectionSummary {
   visitId: number;
   plateNumber: string;
   visitType: VisitType;
+  clientComplaint: boolean;
   status: InspectionStatus;
   inspectorName: string;
   startedAt: string;
@@ -160,7 +161,7 @@ export interface VisitDetails extends Visit {
 
 export interface Car {
   id: number;
-  plateNumber: string;
+  plateNumber: string | null;
   vin: string;
   brand: string;
   model: string;
@@ -173,10 +174,17 @@ export interface Car {
   ownerName: string;
 }
 
+export interface PlateRecord {
+  plateNumber: string;
+  assignedAt: string;
+  removedAt: string | null;
+}
+
 export interface CarHistory {
   car: Car;
   totalVisits: number;
   visits: VisitDetails[];
+  plates: PlateRecord[];
 }
 
 export interface Client {
@@ -255,6 +263,7 @@ export interface ServiceWorkSlot {
   category: PartCategory;
   label: string;
   quantity: number;
+  optional: boolean;
 }
 
 export interface ServiceWork {
@@ -277,6 +286,10 @@ export interface Fault {
   title: string;
   description: string | null;
   category: Specialization;
+  partGroup?: PartGroup | null;
+  partGroupLabel?: string | null;
+  partCategory?: PartCategory | null;
+  partCategoryLabel?: string | null;
   priority: FaultPriority;
   laborHours: number;
   approval: ApprovalStatus;
@@ -294,6 +307,7 @@ export interface Inspection {
   visitId: number;
   plateNumber: string;
   complaint: string;
+  clientComplaint: boolean;
   visitType: VisitType;
   status: InspectionStatus;
   inspectorId: number;
@@ -315,6 +329,8 @@ export interface FaultRequest {
   title: string;
   description: string | null;
   category: Specialization;
+  partGroup: PartGroup | null;
+  partCategory: PartCategory | null;
   priority: FaultPriority;
   laborHours: number;
   parts: FaultPart[];
@@ -453,4 +469,74 @@ export interface ClientNotification {
   lastError: string | null;
   createdAt: string;
   sentAt: string | null;
+}
+
+export interface ClientCarBrief {
+  id: number;
+  plateNumber: string | null;
+  brand: string;
+  model: string;
+}
+
+export interface ClientSummary {
+  id: number;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  createdAt: string;
+  cars: ClientCarBrief[];
+  visits: number;
+  lastVisitAt: string | null;
+}
+
+export interface ClientHistory {
+  client: Client & { createdAt: string };
+  cars: Car[];
+  totalVisits: number;
+  visits: VisitDetails[];
+}
+
+export interface VisitWorks {
+  visitId: number;
+  inspectionId: number;
+  status: InspectionStatus;
+  inspectorName: string;
+  faults: Fault[];
+}
+
+export interface CarSummary {
+  car: Car;
+  ownerPhone: string;
+  visits: number;
+  lastVisitAt: string | null;
+  lastVisitStatus: VisitStatus | null;
+}
+
+export type StaffNotificationType =
+  | 'NEW_INSPECTION'
+  | 'INSPECTION_COMPLETED'
+  | 'WORKS_APPROVED'
+  | 'REPAIR_DECLINED'
+  | 'PARTS_MISSING'
+  | 'PARTS_ARRIVED'
+  | 'CAR_READY'
+  | 'INVOICE_PAID'
+  | 'SUPPLIER_ORDER_PLACED'
+  | 'SUPPLIER_ORDER_DELIVERED';
+
+export interface StaffNotification {
+  id: number;
+  type: StaffNotificationType;
+  title: string;
+  message: string | null;
+  link: string | null;
+  visitId: number | null;
+  createdAt: string;
+  unread: boolean;
+}
+
+export interface StaffInbox {
+  unread: number;
+  lastReadAt: string;
+  items: StaffNotification[];
 }

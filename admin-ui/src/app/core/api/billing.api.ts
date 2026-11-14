@@ -16,6 +16,12 @@ export class BillingApi {
     return this.http.get<BillingDocument[]>('/api/billing/invoices');
   }
 
+  clientInvoices(clientId: number): Observable<BillingDocument[]> {
+    return this.http.get<BillingDocument[]>('/api/billing/invoices', {
+      params: new HttpParams().set('clientId', clientId),
+    });
+  }
+
   estimates(): Observable<BillingDocument[]> {
     return this.http.get<BillingDocument[]>('/api/billing/estimates');
   }

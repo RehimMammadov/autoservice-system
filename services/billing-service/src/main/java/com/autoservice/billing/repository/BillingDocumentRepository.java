@@ -25,6 +25,8 @@ public interface BillingDocumentRepository extends JpaRepository<BillingDocument
 
     List<BillingDocument> findByKindOrderByIssuedAtDesc(DocumentKind kind);
 
+    List<BillingDocument> findByKindAndClientIdOrderByIssuedAtDesc(DocumentKind kind, Long clientId);
+
     @EntityGraph(attributePaths = "lines")
     List<BillingDocument> findByKindAndIssuedAtGreaterThanEqualAndIssuedAtLessThan(DocumentKind kind, Instant from,
                                                                                  Instant to);

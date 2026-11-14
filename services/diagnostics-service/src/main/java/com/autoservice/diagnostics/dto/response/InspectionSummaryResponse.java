@@ -10,6 +10,7 @@ public record InspectionSummaryResponse(
         Long visitId,
         String plateNumber,
         VisitType visitType,
+        boolean clientComplaint,
         InspectionStatus status,
         String inspectorName,
         Instant startedAt,

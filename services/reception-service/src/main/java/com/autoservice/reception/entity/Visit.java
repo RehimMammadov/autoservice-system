@@ -62,6 +62,9 @@ public class Visit {
     @OrderBy("id")
     private List<VisitWork> works = new ArrayList<>();
 
+    @Column(name = "plate_number", nullable = false, length = 12)
+    private String plateNumber;
+
     @Column(nullable = false)
     private Integer mileage;
 
@@ -113,11 +116,13 @@ public class Visit {
     }
 
     public String getReason() {
-        if (complaint != null && !complaint.isBlank()) {
-            return complaint;
-        }
-        return works.isEmpty() ? null
+        boolean hasComplaint = complaint != null && !complaint.isBlank();
+        String service = works.isEmpty() ? null
                 : "Service: " + works.stream().map(VisitWork::getTitle).collect(Collectors.joining(", "));
+        if (hasComplaint && service != null) {
+            return service + ". Complaint: " + complaint;
+        }
+        return hasComplaint ? complaint : service;
     }
 
     @PrePersist

@@ -15,6 +15,6 @@ public record ServiceWorkResponse(
         List<Slot> parts
 ) {
 
-    public record Slot(PartCategory category, String label, Integer quantity) {
+    public record Slot(PartCategory category, String label, Integer quantity, boolean optional) {
     }
 }

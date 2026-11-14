@@ -19,6 +19,7 @@ import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { NAV_GROUPS, findNavMatch } from '../../core/navigation';
 import { avatarColor, initials } from '../../core/ui/labels';
+import { NotificationBell } from '../notification-bell/notification-bell';
 
 interface Crumb {
   label: string;
@@ -43,6 +44,7 @@ interface PageInfo {
     MatMenuModule,
     MatSidenavModule,
     MatTooltipModule,
+    NotificationBell,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',

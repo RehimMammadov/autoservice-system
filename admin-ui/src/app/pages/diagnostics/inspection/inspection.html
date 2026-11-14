@@ -25,6 +25,9 @@
               <span [class]="'badge badge-' + (item.visitType === 'SERVICE' ? 'primary' : 'neutral')">
                 {{ item.visitType === 'SERVICE' ? 'Service visit' : 'Repair visit' }}
               </span>
+              @if (item.visitType === 'SERVICE' && item.clientComplaint) {
+                <span class="badge badge-danger">Complaint</span>
+              }
               <span [class]="'badge badge-' + status(item.status).tone">{{ status(item.status).label }}</span>
               @if (item.partsStatus) {
                 <span [class]="'badge badge-' + status(item.partsStatus).tone">
@@ -150,7 +153,14 @@
                         <small class="muted description">{{ row.fault.description }}</small>
                       }
                     </td>
-                    <td>{{ humanize(row.fault.category) }}</td>
+                    <td>
+                      <span class="row-text">
+                        <span>{{ row.fault.partCategoryLabel ?? row.fault.partGroupLabel ?? humanize(row.fault.category) }}</span>
+                        @if (row.fault.partGroupLabel) {
+                          <small>{{ row.fault.partCategoryLabel ? row.fault.partGroupLabel + ' · ' : '' }}{{ humanize(row.fault.category) }} mechanic</small>
+                        }
+                      </span>
+                    </td>
                     <td>{{ row.fault.mechanicName }}</td>
                     <td>{{ row.fault.laborHours }} h</td>
                     <td class="wrap">

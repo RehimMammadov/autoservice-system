@@ -31,7 +31,7 @@ public class Car {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "plate_number", nullable = false, unique = true, length = 12)
+    @Column(name = "plate_number", unique = true, length = 12)
     private String plateNumber;
 
     @Column(nullable = false, unique = true, length = 17)
