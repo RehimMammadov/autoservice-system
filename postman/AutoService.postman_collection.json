@@ -1156,6 +1156,44 @@
               ]
             },
             {
+              "name": "Add Part To Fault",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{diagnosticsUrl}}/api/diagnostics/inspections/{{inspectionId}}/faults/{{faultId}}/parts",
+                  "host": [
+                    "{{diagnosticsUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "inspections",
+                    "{{inspectionId}}",
+                    "faults",
+                    "{{faultId}}",
+                    "parts"
+                  ]
+                },
+                "description": "Inspection IN_PROGRESS only. Used when a requested part appears in the catalog; the same part number adds to the quantity.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"partNumber\": \"ENG-MNT-PG1\",\n  \"partName\": \"Engine mount, front left\",\n  \"quantity\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
               "name": "Remove Fault",
               "request": {
                 "method": "DELETE",
@@ -2237,6 +2275,304 @@
                         "{{orderId}}",
                         "cancel"
                       ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Part Requests",
+              "item": [
+                {
+                  "name": "Request Part (Catalog)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-User-Name",
+                        "value": "mechanic"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests"
+                      ]
+                    },
+                    "description": "Mechanic asks the warehouse for a part from the catalog. Through the gateway the user comes from the JWT; directly set X-User-Name. Closes by itself (USED) when the part is reserved for the repair of this visit.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"visitId\": {{visitId}},\n  \"plateNumber\": \"77-SV-021\",\n  \"partId\": {{partId}},\n  \"quantity\": 1,\n  \"comment\": \"Needed today\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": [],
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "if (pm.response.code < 300) {",
+                          "  const body = pm.response.json();",
+                          "  pm.collectionVariables.set('partRequestId', body.id);",
+                          "}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Request Part (Not In Catalog)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-User-Name",
+                        "value": "mechanic"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests"
+                      ]
+                    },
+                    "description": "Part that is not in the catalog yet: only the name. The warehouse orders it as a new part.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"visitId\": {{visitId}},\n  \"plateNumber\": \"77-SV-021\",\n  \"partName\": \"Engine mount, front left\",\n  \"quantity\": 1,\n  \"comment\": \"Original only\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get Part Requests",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "NEW",
+                          "disabled": true
+                        },
+                        {
+                          "key": "visitId",
+                          "value": "{{visitId}}",
+                          "disabled": true
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Part Request Counts",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/counts",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "counts"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get Part Request",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Link Supplier Order",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-User-Name",
+                        "value": "warehouse"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}/order",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}",
+                        "order"
+                      ]
+                    },
+                    "description": "Open supplier order for the same part (or any part for a request that is not in the catalog). Status ORDERED; delivery of the order makes it RECEIVED.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"supplierOrderId\": \"{{orderId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Mark Part Request Received",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-User-Name",
+                        "value": "warehouse"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}/receive",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}",
+                        "receive"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Issue Part Request",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-User-Name",
+                        "value": "warehouse"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}/issue",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}",
+                        "issue"
+                      ]
+                    },
+                    "description": "NEW or RECEIVED with enough available stock (409 otherwise)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Reject Part Request",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-User-Name",
+                        "value": "warehouse"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}/reject",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}",
+                        "reject"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"No supplier has this part, use an analog\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
                     }
                   },
                   "response": []
@@ -3588,6 +3924,10 @@
     },
     {
       "key": "notificationId",
+      "value": "1"
+    },
+    {
+      "key": "partRequestId",
       "value": "1"
     },
     {

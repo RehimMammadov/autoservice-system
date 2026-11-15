@@ -42,6 +42,9 @@
             >
               <mat-icon>{{ item.icon }}</mat-icon>
               <span class="nav-label">{{ item.label }}</span>
+              @if (count(item) > 0 && (page().section !== item.path || (collapsed() && !handset()))) {
+                <span class="nav-count" [attr.aria-label]="count(item) + ' open'">{{ count(item) }}</span>
+              }
               @if (item.children.length > 0) {
                 <mat-icon class="nav-chevron" [class.open]="page().section === item.path">
                   chevron_right
@@ -58,6 +61,9 @@
                     (click)="handset() && drawer.close()"
                   >
                     {{ child.label }}
+                    @if (count(child) > 0) {
+                      <span class="nav-count">{{ count(child) }}</span>
+                    }
                   </a>
                 }
               </div>

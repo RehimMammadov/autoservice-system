@@ -3,6 +3,7 @@ package com.autoservice.notification.service;
 import com.autoservice.common.event.DomainEvent;
 import com.autoservice.common.event.billing.InvoiceStatusChangedEvent;
 import com.autoservice.common.event.car.CarArrivedEvent;
+import com.autoservice.common.event.parts.PartRequestChangedEvent;
 import com.autoservice.common.event.parts.PartsArrivedEvent;
 import com.autoservice.common.event.parts.PartsUnavailableEvent;
 import com.autoservice.common.event.parts.PricedPartLine;
@@ -27,6 +28,8 @@ public class StaffNotificationComposer {
     public static final String MECHANIC = "MECHANIC";
     public static final String WAREHOUSE = "WAREHOUSE";
     public static final String CASHIER = "CASHIER";
+
+    private static final String REQUESTS = "/warehouse/requests";
 
     public record StaffMessage(StaffNotificationType type, String title, String message, String link,
                                Set<String> roles) {
@@ -75,8 +78,35 @@ public class StaffNotificationComposer {
                             + ". In stock: " + delivered.stockQuantity() + ", available: "
                             + delivered.availableQuantity() + ".",
                     "/warehouse/parts", Set.of(ADMIN, WAREHOUSE));
+            case PartRequestChangedEvent request -> partRequest(request, car);
             default -> null;
         });
+    }
+
+    private StaffMessage partRequest(PartRequestChangedEvent event, String car) {
+        String part = event.partName() + " x" + event.quantity();
+        String number = "Part request #" + event.requestId();
+        return switch (event.status()) {
+            case "NEW" -> event.reason() == null
+                    ? new StaffMessage(StaffNotificationType.PART_REQUESTED, number + ": " + part,
+                    "Requested by " + event.requestedBy() + " for " + car + ".", REQUESTS,
+                    Set.of(ADMIN, WAREHOUSE))
+                    : new StaffMessage(StaffNotificationType.PART_REQUESTED, number + " is open again: " + part,
+                    event.reason() + ". Order the part again.", REQUESTS, Set.of(ADMIN, WAREHOUSE));
+            case "ORDERED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_ORDERED,
+                    part + " ordered from the supplier", number + " for " + car + " is ordered.",
+                    inspection(event.visitId()), Set.of(MECHANIC));
+            case "RECEIVED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_RECEIVED,
+                    part + " arrived for " + car, number + " from " + event.requestedBy()
+                    + " is in stock, issue it to the mechanic.", REQUESTS, Set.of(ADMIN, WAREHOUSE));
+            case "ISSUED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_ISSUED,
+                    part + " is issued for " + car, number + " is ready, add the part to the fault.",
+                    inspection(event.visitId()), Set.of(MECHANIC));
+            case "REJECTED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_REJECTED,
+                    number + " rejected: " + part, "Reason: " + event.reason() + ".",
+                    inspection(event.visitId()), Set.of(ADMIN, MECHANIC));
+            default -> null;
+        };
     }
 
     private String arrivedText(CarArrivedEvent event) {

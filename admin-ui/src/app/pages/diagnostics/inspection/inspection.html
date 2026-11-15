@@ -195,6 +195,19 @@
           </div>
         </section>
 
+        @if (canWork()) {
+          <app-part-requests-panel
+            [visitId]="item.visitId"
+            [plateNumber]="item.plateNumber"
+            [catalog]="catalog()"
+            [canRequest]="hasStageActions()"
+            [inspectionId]="item.id"
+            [inspectionStatus]="item.status"
+            [faults]="item.faults"
+            (partAdded)="partAdded()"
+          />
+        }
+
         @if (item.status === 'IN_PROGRESS' && canWork()) {
           <section class="card">
             <div class="card-header">

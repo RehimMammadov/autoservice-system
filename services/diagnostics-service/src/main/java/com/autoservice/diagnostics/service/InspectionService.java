@@ -11,6 +11,7 @@ import com.autoservice.common.model.PartGroup;
 import com.autoservice.common.model.Specialization;
 import com.autoservice.common.model.VisitType;
 import com.autoservice.diagnostics.dto.request.CreateInspectionRequest;
+import com.autoservice.diagnostics.dto.request.FaultPartRequest;
 import com.autoservice.diagnostics.dto.request.FaultRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
 import com.autoservice.diagnostics.dto.response.InspectionResponse;
@@ -243,6 +244,26 @@ public class InspectionService {
                         specialization, title.trim(), since)
                 .stream()
                 .findFirst();
+    }
+
+    @Transactional
+    public FaultResponse addPart(Long inspectionId, Long faultId, FaultPartRequest request) {
+        Inspection inspection = get(inspectionId);
+        requireInProgress(inspection);
+        Fault fault = inspection.getFaults().stream()
+                .filter(candidate -> candidate.getId().equals(faultId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Fault " + faultId + " not found in inspection " + inspectionId));
+        String partNumber = request.partNumber().trim().toUpperCase(Locale.ROOT);
+        fault.getParts().stream()
+                .filter(part -> part.getPartNumber().equals(partNumber))
+                .findFirst()
+                .ifPresentOrElse(part -> part.setQuantity(part.getQuantity() + request.quantity()),
+                        () -> fault.getParts().add(new FaultPart(partNumber, request.partName().trim(),
+                                request.quantity())));
+        log.info("Part {} x{} added to fault {} \"{}\" of inspection {}", partNumber, request.quantity(), faultId,
+                fault.getTitle(), inspectionId);
+        return faultMapper.toResponse(fault);
     }
 
     @Transactional

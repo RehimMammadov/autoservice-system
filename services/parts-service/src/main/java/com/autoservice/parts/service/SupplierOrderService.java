@@ -15,6 +15,7 @@ import com.autoservice.parts.exception.BusinessRuleException;
 import com.autoservice.parts.exception.ConflictException;
 import com.autoservice.parts.exception.NotFoundException;
 import com.autoservice.parts.mapper.SupplierMapper;
+import com.autoservice.parts.messaging.SupplierOrderCancelled;
 import com.autoservice.parts.messaging.SupplierOrderRequest;
 import com.autoservice.parts.model.OrderReason;
 import com.autoservice.parts.model.SupplierOrderStatus;
@@ -147,6 +148,7 @@ public class SupplierOrderService {
         SupplierOrder order = getForUpdate(id);
         requireOrdered(order, "cancelled");
         order.setStatus(SupplierOrderStatus.CANCELLED);
+        eventPublisher.publishEvent(new SupplierOrderCancelled(order.getId()));
         log.info("Supplier order {} for {} cancelled", order.getId(), order.getPart().getPartNumber());
         return supplierMapper.toResponse(order);
     }

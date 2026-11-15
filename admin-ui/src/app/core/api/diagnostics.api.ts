@@ -2,7 +2,16 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
-import { CatalogPart, Fault, FaultRequest, Inspection, InspectionSummary, RepairStage, VisitWorks } from './models';
+import {
+  CatalogPart,
+  Fault,
+  FaultPart,
+  FaultRequest,
+  Inspection,
+  InspectionSummary,
+  RepairStage,
+  VisitWorks,
+} from './models';
 
 const quiet = () => ({ context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true) });
 
@@ -20,6 +29,10 @@ export class DiagnosticsApi {
 
   inspectionOfVisit(visitId: number): Observable<Inspection> {
     return this.http.get<Inspection>(`/api/diagnostics/visits/${visitId}/inspection`, quiet());
+  }
+
+  addFaultPart(inspectionId: number, faultId: number, part: FaultPart): Observable<Fault> {
+    return this.http.post<Fault>(`/api/diagnostics/inspections/${inspectionId}/faults/${faultId}/parts`, part, quiet());
   }
 
   addFault(inspectionId: number, request: FaultRequest): Observable<Fault> {

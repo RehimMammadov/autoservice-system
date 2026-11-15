@@ -1,12 +1,12 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -19,6 +19,12 @@ const DEFAULT_PURCHASE_SHARE = 0.75;
 const PART_NUMBER = /^[A-Za-z0-9-]{3,30}$/;
 
 type Mode = 'existing' | 'new';
+
+export interface NewOrderDialogData {
+  partId: number | null;
+  name: string;
+  quantity: number;
+}
 
 @Component({
   selector: 'app-new-order-dialog',
@@ -264,6 +270,7 @@ type Mode = 'existing' | 'new';
 })
 export class NewOrderDialog {
   private readonly ref = inject(MatDialogRef<NewOrderDialog, SupplierOrder>);
+  private readonly data = inject<NewOrderDialogData | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly api = inject(PartsApi);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -336,11 +343,35 @@ export class NewOrderDialog {
 
   constructor() {
     this.form.controls.part.disable();
+    this.prefill();
     this.form.controls.supplierId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.fillPrice());
     this.newPart.group.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.newPart.category.setValue(''));
     this.newPart.price.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.mode() === 'new' && !this.form.controls.unitPrice.dirty) {
         this.form.controls.unitPrice.setValue(this.defaultUnitPrice());
+      }
+    });
+  }
+
+  private prefill(): void {
+    const data = this.data;
+    if (!data) {
+      return;
+    }
+    if (data.partId === null) {
+      this.setMode('new');
+      this.newPart.name.setValue(data.name);
+      this.form.controls.quantity.setValue(data.quantity);
+      return;
+    }
+    let done = false;
+    effect(() => {
+      const part = this.parts().find((candidate) => candidate.id === data.partId);
+      if (part && !done) {
+        done = true;
+        this.search.setValue(part);
+        this.choose(part);
+        this.form.controls.quantity.setValue(Math.max(data.quantity, part.reorderQuantity));
       }
     });
   }

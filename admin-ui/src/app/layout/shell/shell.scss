@@ -180,6 +180,8 @@
 }
 
 .nav-child {
+  display: flex;
+  align-items: center;
   padding: 7px 10px;
   border-radius: var(--app-radius-sm);
   color: var(--app-text-muted);
@@ -339,5 +341,41 @@
 
   .date {
     display: none;
+  }
+}
+
+.nav-count {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--app-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.nav-count + .nav-chevron {
+  margin-left: 6px;
+}
+
+.sidebar.collapsed {
+  .nav-item {
+    position: relative;
+  }
+
+  .nav-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
   }
 }

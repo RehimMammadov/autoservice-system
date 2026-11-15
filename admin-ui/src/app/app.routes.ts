@@ -125,6 +125,12 @@ export const routes: Routes = [
             data: { title: 'Supplier orders' },
             loadComponent: () => import('./pages/warehouse/orders/orders').then((m) => m.OrdersPage),
           },
+          {
+            path: 'requests',
+            title: 'Part requests | AutoService',
+            data: { title: 'Part requests' },
+            loadComponent: () => import('./pages/warehouse/requests/requests').then((m) => m.PartRequestsPage),
+          },
         ],
       },
       {

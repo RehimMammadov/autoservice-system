@@ -139,6 +139,7 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 | 12 | **Stock management**: quantity, price, part number, **category → subcategory** (14 groups: Engine Parts → Timing Belts, Chains & Kits, Brakes → Brake Pads, Filters, Oils & Fluids…), **brand** and **supplier company** the stock comes from; add and edit parts in the UI; reservation, release of unused parts on rejection |
 | 13 | **Minimum stock level**: when stock < min, a supplier request is created automatically |
 | 14 | **Multiple suppliers** with different delivery time and price (ZZ Motors, Sassi, EuroParts Import, Caspian Motors Supply and official distributors: Motul, Liqui Moly, Castrol, Mobil, Shell, TotalEnergies Azerbaijan); **part analogs** |
+| 15 | **Part requests**: the mechanic asks the warehouse for a part on the inspection page (from the catalog or a new one by name). The warehouse issues it from stock, orders it from a supplier (the request becomes received when the order is delivered, new again when the order is cancelled) or rejects it with a reason. As soon as the part is in the catalog the mechanic adds it to the fault from the request (**Add to fault**); when the part is reserved for that repair the request closes by itself. Statuses `NEW` · `ORDERED` · `RECEIVED` · `ISSUED` · `USED` · `REJECTED`; history with search; open requests counter in the menu |
 
 ### 💳 Billing & Reports
 | # | Feature |
@@ -160,8 +161,8 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 ### 🔔 Staff Notifications
 | Role | Notifications in the bell |
 |---|---|
-| Warehouse | Supplier order placed automatically, supplier order delivered (quantity, stock, available), parts missing for a repair |
-| Mechanic | New car for inspection, works approved by the client, parts missing, parts arrived and reserved, repair declined |
+| Warehouse | Supplier order placed automatically, supplier order delivered (quantity, stock, available), parts missing for a repair, new part request, requested part arrived |
+| Mechanic | New car for inspection, works approved by the client, parts missing, parts arrived and reserved, repair declined, own part request ordered, issued or rejected |
 | Cashier | Car is ready, invoice waits for payment |
 | Admin | Everything above except new inspections, plus estimates waiting for the client and paid invoices |
 
@@ -246,7 +247,7 @@ flowchart TB
 |---|---|---|---|
 | `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, notification |
 | `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, notification |
-| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` · `SupplierOrderPlaced` · `SupplierOrderDelivered` | parts | diagnostics, notification |
+| `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` · `SupplierOrderPlaced` · `SupplierOrderDelivered` · `PartRequestChanged` | parts | diagnostics, notification |
 | `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception, notification |
 
 ### RabbitMQ queues (exchange `autoservice.direct`)
@@ -454,6 +455,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/diagnostics/inspections?status=` | Inspections filtered by status |
 | `GET` | `/diagnostics/inspections/{id}` | Inspection with faults, CRITICAL first |
 | `POST` | `/diagnostics/inspections/{id}/faults` | Record fault with `partGroup` / `partCategory`, mechanic by the specialization of the group |
+| `POST` | `/diagnostics/inspections/{id}/faults/{faultId}/parts` | Add a part to a recorded fault while in progress, the quantity grows for the same part |
 | `DELETE` | `/diagnostics/inspections/{id}/faults/{faultId}` | Remove fault while in progress |
 | `POST` | `/diagnostics/inspections/{id}/complete` | Complete inspection |
 | `GET` | `/diagnostics/visits/works?visitIds=` | Inspections and faults of several visits at once |
@@ -484,6 +486,10 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` · `POST` | `/parts/supplier-orders?status=` | Supplier orders, automatic and manual |
 | `POST` | `/parts/supplier-orders/{id}/deliver` | Delivery: stock grows, waiting repairs get their parts (`PartsArrived`) |
 | `POST` | `/parts/supplier-orders/{id}/cancel` | Cancel open order |
+| `GET` · `POST` | `/parts/requests?status=&visitId=` | Part requests from mechanics; mechanics can create them |
+| `GET` | `/parts/requests/counts` | Number of requests per status |
+| `POST` | `/parts/requests/{id}/order` | Link an open supplier order, status `ORDERED` |
+| `POST` | `/parts/requests/{id}/receive` · `/issue` · `/reject` | Received, issued to the mechanic (needs stock), rejected with a reason |
 </details>
 
 <details>

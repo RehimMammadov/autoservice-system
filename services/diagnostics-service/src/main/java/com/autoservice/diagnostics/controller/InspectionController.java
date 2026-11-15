@@ -1,6 +1,7 @@
 package com.autoservice.diagnostics.controller;
 
 import com.autoservice.diagnostics.dto.request.CreateInspectionRequest;
+import com.autoservice.diagnostics.dto.request.FaultPartRequest;
 import com.autoservice.diagnostics.dto.request.FaultRequest;
 import com.autoservice.diagnostics.dto.response.FaultResponse;
 import com.autoservice.diagnostics.dto.response.InspectionResponse;
@@ -56,6 +57,13 @@ public class InspectionController {
     @ResponseStatus(HttpStatus.CREATED)
     public FaultResponse addFault(@PathVariable Long id, @Valid @RequestBody FaultRequest request) {
         return inspectionService.addFault(id, request);
+    }
+
+    @Operation(summary = "Add a part to a recorded fault while the inspection is in progress; the quantity grows for the same part")
+    @PostMapping("/{id}/faults/{faultId}/parts")
+    public FaultResponse addPart(@PathVariable Long id, @PathVariable Long faultId,
+                                 @Valid @RequestBody FaultPartRequest request) {
+        return inspectionService.addPart(id, faultId, request);
     }
 
     @Operation(summary = "Remove a fault while the inspection is in progress")

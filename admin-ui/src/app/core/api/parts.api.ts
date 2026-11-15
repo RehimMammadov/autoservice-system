@@ -5,6 +5,10 @@ import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
 import {
   PartCategory,
   NewPartOrderRequest,
+  NewPartRequest,
+  PartRequest,
+  PartRequestCounts,
+  PartRequestStatus,
   PartGroupInfo,
   SparePartRequest,
   StockPart,
@@ -77,6 +81,41 @@ export class PartsApi {
 
   orderNewPart(request: NewPartOrderRequest): Observable<SupplierOrder> {
     return this.http.post<SupplierOrder>('/api/parts/supplier-orders/new-part', request, quiet());
+  }
+
+  partRequests(status?: PartRequestStatus | null, visitId?: number | null): Observable<PartRequest[]> {
+    let params = new HttpParams();
+    if (status) {
+      params = params.set('status', status);
+    }
+    if (visitId) {
+      params = params.set('visitId', visitId);
+    }
+    return this.http.get<PartRequest[]>('/api/parts/requests', { params, ...quiet() });
+  }
+
+  partRequestCounts(): Observable<PartRequestCounts> {
+    return this.http.get<PartRequestCounts>('/api/parts/requests/counts', quiet());
+  }
+
+  requestPart(request: NewPartRequest): Observable<PartRequest> {
+    return this.http.post<PartRequest>('/api/parts/requests', request, quiet());
+  }
+
+  linkPartRequestOrder(id: number, supplierOrderId: number): Observable<PartRequest> {
+    return this.http.post<PartRequest>(`/api/parts/requests/${id}/order`, { supplierOrderId }, quiet());
+  }
+
+  receivePartRequest(id: number): Observable<PartRequest> {
+    return this.http.post<PartRequest>(`/api/parts/requests/${id}/receive`, {}, quiet());
+  }
+
+  issuePartRequest(id: number): Observable<PartRequest> {
+    return this.http.post<PartRequest>(`/api/parts/requests/${id}/issue`, {}, quiet());
+  }
+
+  rejectPartRequest(id: number, reason: string): Observable<PartRequest> {
+    return this.http.post<PartRequest>(`/api/parts/requests/${id}/reject`, { reason }, quiet());
   }
 
   deliver(id: number): Observable<SupplierOrder> {

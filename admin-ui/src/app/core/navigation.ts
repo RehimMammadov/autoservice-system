@@ -5,6 +5,7 @@ export interface NavItem {
   label: string;
   icon: string;
   roles?: Role[];
+  counter?: 'partRequests';
   children?: NavItem[];
 }
 
@@ -54,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
         children: [
           { path: '/warehouse/parts', label: 'Spare parts', icon: 'inventory_2' },
           { path: '/warehouse/orders', label: 'Supplier orders', icon: 'local_shipping' },
+          { path: '/warehouse/requests', label: 'Part requests', icon: 'move_to_inbox', counter: 'partRequests' },
         ],
       },
       {
