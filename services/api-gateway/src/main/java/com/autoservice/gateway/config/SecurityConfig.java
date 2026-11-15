@@ -79,6 +79,7 @@ public class SecurityConfig {
                         .pathMatchers("/api/diagnostics/**").hasAnyRole(roles(ADMIN, MECHANIC))
 
                         .pathMatchers(HttpMethod.GET, "/api/parts/**").hasAnyRole(roles(ADMIN, WAREHOUSE, MECHANIC))
+                        .pathMatchers(HttpMethod.POST, "/api/parts/requests").hasAnyRole(roles(ADMIN, WAREHOUSE, MECHANIC))
                         .pathMatchers("/api/parts/**").hasAnyRole(roles(ADMIN, WAREHOUSE))
 
                         .pathMatchers("/api/billing/dead-letters/**").hasRole(ADMIN.name())

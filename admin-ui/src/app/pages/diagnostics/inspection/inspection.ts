@@ -33,6 +33,7 @@ import { humanize, priorityView, statusView } from '../../../core/ui/labels';
 import { Notifier } from '../../../core/ui/notifier';
 import { ApprovalPanel, EstimateSummary } from './approval-panel';
 import { FaultForm } from './fault-form';
+import { PartRequestsPanel } from './part-requests-panel';
 
 const REPAIR_READY = new Set(['NOT_REQUIRED', 'RESERVED']);
 
@@ -47,6 +48,7 @@ const REPAIR_READY = new Set(['NOT_REQUIRED', 'RESERVED']);
     MatTooltipModule,
     ApprovalPanel,
     FaultForm,
+    PartRequestsPanel,
   ],
   templateUrl: './inspection.html',
   styleUrl: './inspection.scss',
@@ -144,6 +146,10 @@ export class InspectionPage {
   protected faultAdded(fault: Fault): void {
     const warranty = fault.warrantyVisitId ? ` (warranty, visit #${fault.warrantyVisitId})` : '';
     this.notifier.success(`Fault "${fault.title}" added, ${fault.mechanicName} assigned${warranty}`);
+    this.reload$.next();
+  }
+
+  protected partAdded(): void {
     this.reload$.next();
   }
 

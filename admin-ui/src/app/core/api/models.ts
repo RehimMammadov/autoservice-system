@@ -540,3 +540,42 @@ export interface StaffInbox {
   lastReadAt: string;
   items: StaffNotification[];
 }
+
+export type PartRequestStatus = 'NEW' | 'ORDERED' | 'RECEIVED' | 'ISSUED' | 'USED' | 'REJECTED';
+
+export const PART_REQUEST_STATUSES: PartRequestStatus[] = ['NEW', 'ORDERED', 'RECEIVED', 'ISSUED', 'USED', 'REJECTED'];
+
+export interface PartRequest {
+  id: number;
+  visitId: number;
+  plateNumber: string | null;
+  partId: number | null;
+  partNumber: string | null;
+  partName: string;
+  inCatalog: boolean;
+  availableQuantity: number | null;
+  quantity: number;
+  comment: string | null;
+  requestedBy: string;
+  status: PartRequestStatus;
+  supplierOrderId: number | null;
+  supplierOrderStatus: SupplierOrderStatus | null;
+  expectedAt: string | null;
+  rejectReason: string | null;
+  handledBy: string | null;
+  createdAt: string;
+  orderedAt: string | null;
+  receivedAt: string | null;
+  closedAt: string | null;
+}
+
+export interface NewPartRequest {
+  visitId: number;
+  plateNumber: string | null;
+  partId: number | null;
+  partName: string | null;
+  quantity: number;
+  comment: string | null;
+}
+
+export type PartRequestCounts = Record<PartRequestStatus, number>;

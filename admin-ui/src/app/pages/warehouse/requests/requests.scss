@@ -1,0 +1,27 @@
+.wrap {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.short {
+  color: var(--app-danger);
+  font-weight: 600;
+}
+
+.badge.small {
+  margin-left: 6px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
