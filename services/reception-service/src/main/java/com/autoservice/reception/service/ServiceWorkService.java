@@ -14,6 +14,7 @@ import com.autoservice.reception.exception.BusinessRuleException;
 import com.autoservice.reception.mapper.VisitMapper;
 import com.autoservice.reception.repository.ServiceWorkRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,9 +31,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ServiceWorkService {
 
+    public static final String SERVICE_WORKS = "service-works";
+
     private final ServiceWorkRepository serviceWorkRepository;
     private final VisitMapper visitMapper;
 
+    @Cacheable(SERVICE_WORKS)
     @Transactional(readOnly = true)
     public List<ServiceWorkResponse> catalog() {
         return visitMapper.toCatalogResponses(serviceWorkRepository.findByActiveTrueOrderBySortOrderAsc());
