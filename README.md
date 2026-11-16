@@ -14,7 +14,7 @@
   <tr>
     <td align="center" width="170"><b>⚙️ Backend</b></td>
     <td>
-      <img src="https://go-skill-icons.vercel.app/api/icons?i=java,spring,hibernate,maven,postgres,kafka,rabbitmq,swagger,jwt&theme=dark" alt="Java, Spring Boot, Hibernate, Maven, PostgreSQL, Kafka, RabbitMQ, Swagger, JWT" /><br />
+      <img src="https://go-skill-icons.vercel.app/api/icons?i=java,spring,hibernate,maven,postgres,redis,kafka,rabbitmq,swagger,jwt&theme=dark" alt="Java, Spring Boot, Hibernate, Maven, PostgreSQL, Redis, Kafka, RabbitMQ, Swagger, JWT" /><br />
     </td>
   </tr>
   <tr>
@@ -173,7 +173,7 @@ The bell in the header shows the unread count, refreshes every 10 seconds, pops 
 ```mermaid
 flowchart TB
     UI["🖥 admin-ui<br/>Angular · :4200"]
-    GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT · :8080"]
+    GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT + rate limit · :8080"]
 
     subgraph Services
         REC["🅿️ reception-service · :8081"]
@@ -189,6 +189,8 @@ flowchart TB
         R[("RabbitMQ<br/>autoservice.direct")]
     end
 
+    RD[("Redis<br/>rate limits · cache · :6380")]
+
     subgraph Databases
         D1[(reception_db)]
         D2[(diagnostics_db)]
@@ -200,6 +202,9 @@ flowchart TB
     UI -- REST --> GW
     UI -. "WebSocket / STOMP" .-> GW
     GW --> REC & DIA & PAR & BIL & NOT
+    GW -.-> RD
+    REC -.-> RD
+    PAR -.-> RD
 
     REC <--> K
     DIA <--> K
@@ -274,6 +279,8 @@ flowchart TB
 | ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId`; parts commands deduplicated in `processed_commands` by `commandId` |
 | ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff (1s → 2s), then `*.dlq` with `x-exception-message`, `x-original-queue`, `x-failed-at`; billing exposes the DLQ and a replay endpoint |
 | 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
+| 🚦 **Rate limiting** | api-gateway + Redis | Token bucket per user (or IP before login) with `RequestRateLimiter` / `RedisRateLimiter`: 20 requests per second, bursts up to 40, then `429 Too Many Requests` with `X-RateLimit-*` headers. Failed logins counted per IP in Redis: after 5 in a minute the address gets `429` with `Retry-After` |
+| ⚡ **Distributed cache** | reception, parts + Redis | Spring Cache with Redis: the service works catalog and the supplier list are read from Redis (JSON, TTL 30 min); creating or editing a supplier evicts the cache. Redis errors only skip the cache, the request still works |
 | 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
 
 ### Saga: approval and parts reservation
@@ -324,7 +331,8 @@ sequenceDiagram
 | **Spring Kafka** | Event streaming | reception, diagnostics, billing |
 | **Spring AMQP** | RabbitMQ commands | diagnostics, parts, billing |
 | **Spring WebSocket + STOMP + SockJS** | Live dashboard: `/topic/bays`, `/topic/stats`, `/topic/queue` | reception |
-| **Spring Cloud Gateway** | Routing, CORS | api-gateway |
+| **Spring Cloud Gateway** | Routing, CORS, rate limiting (`RequestRateLimiter`) | api-gateway |
+| **Redis** + Spring Data Redis | Rate limit buckets, failed login counters, Spring Cache (`@Cacheable` / `@CacheEvict`) | api-gateway, reception, parts |
 | **Spring Security + JWT** | Auth; roles `ADMIN` · `MECHANIC` · `WAREHOUSE` · `CASHIER` | api-gateway |
 | **Spring Boot Actuator** | Health, liveness, readiness probes | All services |
 | **springdoc-openapi** | Swagger UI | All services |
@@ -350,7 +358,7 @@ sequenceDiagram
 | Technology | Purpose |
 |---|---|
 | **Docker** | Multi-stage images (Maven → `eclipse-temurin:21-jre`, Angular → nginx) |
-| **Docker Compose** | Local run: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Mailpit, all services |
+| **Docker Compose** | Local run: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit, all services |
 | **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
 | **Helm** | Manifests packaged as the `autoservice` chart |
 | **GitHub Actions** | `ci.yml`: build + test; `cd.yml`: build images, push to GHCR, bump Helm tags |
@@ -558,6 +566,8 @@ cp .env.example .env
 docker compose up -d
 ```
 
+An existing `.env` needs the new line `REDIS_PASSWORD=...` (see `.env.example`), otherwise `docker compose` stops with "Set REDIS_PASSWORD in .env". Look into Redis with `docker exec -it autoservice-redis redis-cli -a <password> --scan --pattern "autoservice:*"`.
+
 | Service | URL | Credentials |
 |---|---|---|
 | Kafka UI | http://localhost:8090 | – |
@@ -565,6 +575,7 @@ docker compose up -d
 | PostgreSQL | `localhost:5433` | from `.env` |
 | Kafka (from host) | `localhost:9092` | – |
 | Mailpit (client emails) | http://localhost:8025 | – |
+| Redis | `localhost:6380` (container port 6379) | `REDIS_PASSWORD` from `.env` |
 
 `postgres-init` creates any missing database on every start, so a new service database (for example `notification_db`) also appears in an existing Postgres volume.
 

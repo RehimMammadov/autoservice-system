@@ -269,7 +269,8 @@
                     "reception",
                     "service-works"
                   ]
-                }
+                },
+                "description": "Cached in Redis (key autoservice:reception:service-works::SimpleKey [], TTL 30 min). The second call is answered from Redis."
               },
               "response": []
             }
@@ -2594,7 +2595,8 @@
                     "parts",
                     "suppliers"
                   ]
-                }
+                },
+                "description": "Cached in Redis (key autoservice:parts:suppliers::SimpleKey []); creating or editing a supplier clears it."
               },
               "response": []
             },
@@ -3797,6 +3799,40 @@
               ]
             },
             "description": "ADMIN only."
+          },
+          "response": []
+        },
+        {
+          "name": "Login With Wrong Password (Rate Limit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Send it 6 times: 401 five times, then 429 Too many login attempts with Retry-After. The counter lives in Redis (autoservice:login-failures:<ip>) for 1 minute; a successful login clears it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         }

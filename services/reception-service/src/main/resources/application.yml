@@ -20,6 +20,15 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      password: ${REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 1s
+  cache:
+    type: redis
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -43,6 +52,9 @@ app:
     allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
