@@ -2,11 +2,16 @@ package com.autoservice.diagnostics.entity;
 
 import com.autoservice.common.event.car.CarArrivedEvent;
 import com.autoservice.common.model.FuelType;
+import com.autoservice.common.model.VisitType;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,6 +19,8 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "reception_visits")
@@ -29,8 +36,17 @@ public class ReceptionVisit {
     @Column(name = "plate_number", nullable = false, length = 12)
     private String plateNumber;
 
-    @Column(nullable = false, length = 500)
+    @Column(length = 500)
     private String complaint;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visit_type", nullable = false, length = 10)
+    private VisitType visitType = VisitType.REPAIR;
+
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "visit_id", nullable = false)
+    @OrderBy("id")
+    private List<PlannedWork> works = new ArrayList<>();
 
     @Column(name = "arrived_at", nullable = false)
     private Instant arrivedAt;
@@ -85,6 +101,8 @@ public class ReceptionVisit {
         visit.visitId = event.visitId();
         visit.plateNumber = event.plateNumber();
         visit.complaint = event.complaint();
+        visit.visitType = event.visitTypeOrDefault();
+        event.worksOrEmpty().forEach(work -> visit.works.add(PlannedWork.from(work)));
         visit.arrivedAt = event.occurredAt();
         visit.clientId = event.clientId();
         visit.clientName = event.clientName();

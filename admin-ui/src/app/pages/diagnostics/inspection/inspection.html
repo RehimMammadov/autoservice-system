@@ -22,6 +22,12 @@
               </div>
             </div>
             <div class="head-badges">
+              <span [class]="'badge badge-' + (item.visitType === 'SERVICE' ? 'primary' : 'neutral')">
+                {{ item.visitType === 'SERVICE' ? 'Service visit' : 'Repair visit' }}
+              </span>
+              @if (item.visitType === 'SERVICE' && item.clientComplaint) {
+                <span class="badge badge-danger">Complaint</span>
+              }
               <span [class]="'badge badge-' + status(item.status).tone">{{ status(item.status).label }}</span>
               @if (item.partsStatus) {
                 <span [class]="'badge badge-' + status(item.partsStatus).tone">
@@ -95,7 +101,10 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title"><mat-icon>how_to_reg</mat-icon>Client approval</h2>
-                <p class="card-description">Record what the client agreed to repair. Every fault needs a decision.</p>
+                <p class="card-description">
+                  Record what the client agreed to repair. Every found fault needs a decision, works ordered at
+                  reception are already approved.
+                </p>
               </div>
             </div>
             <app-approval-panel [inspection]="item" [estimate]="estimate()" (decided)="decided($event)" />
@@ -104,7 +113,7 @@
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title"><mat-icon>report</mat-icon>Faults ({{ item.faultCount }})</h2>
+            <h2 class="card-title"><mat-icon>report</mat-icon>Works and faults ({{ item.faultCount }})</h2>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -125,9 +134,18 @@
               <tbody>
                 @for (row of faults(); track row.fault.id) {
                   <tr>
-                    <td><span [class]="'badge badge-' + row.priority.tone">{{ row.priority.label }}</span></td>
+                    <td>
+                      @if (row.fault.ordered) {
+                        <span class="badge badge-primary">Planned</span>
+                      } @else {
+                        <span [class]="'badge badge-' + row.priority.tone">{{ row.priority.label }}</span>
+                      }
+                    </td>
                     <td class="wrap">
                       <strong>{{ row.fault.title }}</strong>
+                      @if (row.fault.ordered) {
+                        <span class="badge badge-primary warranty">Ordered by client</span>
+                      }
                       @if (row.fault.warrantyVisitId) {
                         <span class="badge badge-success warranty">Warranty · visit #{{ row.fault.warrantyVisitId }}</span>
                       }
@@ -135,12 +153,19 @@
                         <small class="muted description">{{ row.fault.description }}</small>
                       }
                     </td>
-                    <td>{{ humanize(row.fault.category) }}</td>
+                    <td>
+                      <span class="row-text">
+                        <span>{{ row.fault.partCategoryLabel ?? row.fault.partGroupLabel ?? humanize(row.fault.category) }}</span>
+                        @if (row.fault.partGroupLabel) {
+                          <small>{{ row.fault.partCategoryLabel ? row.fault.partGroupLabel + ' · ' : '' }}{{ humanize(row.fault.category) }} mechanic</small>
+                        }
+                      </span>
+                    </td>
                     <td>{{ row.fault.mechanicName }}</td>
                     <td>{{ row.fault.laborHours }} h</td>
                     <td class="wrap">
                       @for (part of row.fault.parts; track part.partNumber) {
-                        <span class="part">{{ part.partNumber }} × {{ part.quantity }}</span>
+                        <span class="part" [title]="part.partName">{{ part.partName }} × {{ part.quantity }}</span>
                       } @empty {
                         <span class="muted">-</span>
                       }
@@ -148,25 +173,40 @@
                     <td><span [class]="'badge badge-' + row.approval.tone">{{ row.approval.label }}</span></td>
                     @if (item.status === 'IN_PROGRESS' && canWork()) {
                       <td class="actions">
-                        <button
-                          mat-icon-button
-                          type="button"
-                          [disabled]="busy()"
-                          (click)="removeFault(item, row.fault)"
-                          [attr.aria-label]="'Remove ' + row.fault.title"
-                        >
-                          <mat-icon>delete</mat-icon>
-                        </button>
+                        @if (!row.fault.ordered) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="removeFault(item, row.fault)"
+                            [attr.aria-label]="'Remove ' + row.fault.title"
+                          >
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        }
                       </td>
                     }
                   </tr>
                 } @empty {
-                  <tr><td colspan="8" class="empty muted">No faults recorded yet</td></tr>
+                  <tr><td colspan="8" class="empty muted">No works or faults recorded yet</td></tr>
                 }
               </tbody>
             </table>
           </div>
         </section>
+
+        @if (canWork()) {
+          <app-part-requests-panel
+            [visitId]="item.visitId"
+            [plateNumber]="item.plateNumber"
+            [catalog]="catalog()"
+            [canRequest]="hasStageActions()"
+            [inspectionId]="item.id"
+            [inspectionStatus]="item.status"
+            [faults]="item.faults"
+            (partAdded)="partAdded()"
+          />
+        }
 
         @if (item.status === 'IN_PROGRESS' && canWork()) {
           <section class="card">

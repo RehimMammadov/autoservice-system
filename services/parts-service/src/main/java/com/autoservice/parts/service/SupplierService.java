@@ -15,6 +15,8 @@ import com.autoservice.parts.repository.SupplierOfferRepository;
 import com.autoservice.parts.repository.SupplierRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +27,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SupplierService {
 
+    public static final String SUPPLIERS = "suppliers";
+
     private final SupplierRepository supplierRepository;
     private final SupplierOfferRepository supplierOfferRepository;
     private final SparePartRepository sparePartRepository;
     private final SupplierMapper supplierMapper;
 
+    @Cacheable(SUPPLIERS)
     @Transactional(readOnly = true)
     public List<SupplierResponse> findAll() {
         return supplierMapper.toResponses(supplierRepository.findAllByOrderByNameAsc());
@@ -40,6 +45,7 @@ public class SupplierService {
         return supplierMapper.toResponse(get(id));
     }
 
+    @CacheEvict(value = SUPPLIERS, allEntries = true)
     @Transactional
     public SupplierResponse create(SupplierRequest request) {
         if (supplierRepository.existsByNameIgnoreCase(request.name().trim())) {
@@ -52,6 +58,7 @@ public class SupplierService {
         return supplierMapper.toResponse(supplier);
     }
 
+    @CacheEvict(value = SUPPLIERS, allEntries = true)
     @Transactional
     public SupplierResponse update(Long id, SupplierRequest request) {
         Supplier supplier = get(id);

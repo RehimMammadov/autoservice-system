@@ -14,13 +14,46 @@
         <mat-icon>search</mat-icon>
         <input
           type="search"
-          placeholder="Part number or name..."
+          placeholder="Part number, name, brand or supplier..."
           aria-label="Search parts"
           [value]="search()"
           (input)="search.set($any($event.target).value)"
         />
       </label>
     </div>
+  </div>
+
+  <div class="filters">
+    <select class="filter-select" aria-label="Category" [value]="group()" (change)="selectGroup($any($event.target).value)">
+      <option value="">All categories</option>
+      @for (item of groups(); track item.group) {
+        <option [value]="item.group">{{ item.label }} ({{ groupCounts().get(item.group) ?? 0 }})</option>
+      }
+    </select>
+    <select
+      class="filter-select"
+      aria-label="Subcategory"
+      [value]="category()"
+      [disabled]="!group()"
+      (change)="selectCategory($any($event.target).value)"
+    >
+      <option value="">All subcategories</option>
+      @for (item of subcategories(); track item.code) {
+        <option [value]="item.code">{{ item.label }}</option>
+      }
+    </select>
+    <select class="filter-select" aria-label="Brand" [value]="brand()" (change)="brand.set($any($event.target).value)">
+      <option value="">All brands</option>
+      @for (item of brands(); track item) {
+        <option [value]="item">{{ item }}</option>
+      }
+    </select>
+    @if (canManage()) {
+      <button mat-flat-button type="button" class="add-part" (click)="editPart(null)">
+        <mat-icon>add</mat-icon>
+        Add part
+      </button>
+    }
   </div>
 
   <div class="tabs" role="tablist" aria-label="Stock level">
@@ -40,6 +73,8 @@
       <thead>
         <tr>
           <th>Part</th>
+          <th>Category</th>
+          <th>Brand · Supplier</th>
           <th>Price</th>
           <th>In stock</th>
           <th>Reserved</th>
@@ -51,11 +86,11 @@
       <tbody>
         @switch (parts().state) {
           @case ('loading') {
-            <tr><td colspan="7" class="empty"><mat-spinner diameter="28" /></td></tr>
+            <tr><td colspan="9" class="empty"><mat-spinner diameter="28" /></td></tr>
           }
           @case ('error') {
             <tr>
-              <td colspan="7" class="empty muted">
+              <td colspan="9" class="empty muted">
                 Parts service is not available.
                 <button mat-button type="button" (click)="reload()">Try again</button>
               </td>
@@ -68,6 +103,18 @@
                   <span class="row-text">
                     <strong>{{ row.part.name }}</strong>
                     <small class="mono">{{ row.part.partNumber }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.part.categoryLabel }}</span>
+                    <small>{{ row.part.groupLabel }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.part.brand ?? '-' }}</span>
+                    <small>{{ row.part.supplierName ?? 'Supplier not set' }}</small>
                   </span>
                 </td>
                 <td>{{ row.part.price | currency: 'AZN' : 'symbol-narrow' }}</td>
@@ -83,12 +130,17 @@
                   </span>
                 </td>
                 <td>
-                  @if (row.part.availableQuantity <= 0) {
+                  @if (row.part.availableQuantity <= 0 && row.part.orderedQuantity > 0) {
+                    <span class="badge badge-primary">Ordered ({{ row.part.orderedQuantity }})</span>
+                  } @else if (row.part.availableQuantity <= 0) {
                     <span class="badge badge-danger">Not available</span>
                   } @else if (row.part.lowStock) {
                     <span class="badge badge-warning">Below minimum</span>
                   } @else {
                     <span class="badge badge-success">In stock</span>
+                  }
+                  @if (row.part.availableQuantity > 0 && row.part.orderedQuantity > 0) {
+                    <small class="muted ordered">+{{ row.part.orderedQuantity }} ordered</small>
                   }
                 </td>
                 <td class="actions">
@@ -96,6 +148,12 @@
                     <mat-icon>more_vert</mat-icon>
                   </button>
                   <mat-menu #menu="matMenu" xPosition="before">
+                    @if (canManage()) {
+                      <button mat-menu-item type="button" (click)="editPart(row.part)">
+                        <mat-icon>edit</mat-icon>
+                        <span>Edit</span>
+                      </button>
+                    }
                     <button mat-menu-item type="button" (click)="open('delivery', row.part)">
                       <mat-icon>add_box</mat-icon>
                       <span>Receive delivery</span>
@@ -112,11 +170,22 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="7" class="empty muted">No parts match this filter</td></tr>
+              <tr><td colspan="9" class="empty muted">No parts match this filter</td></tr>
             }
           }
         }
       </tbody>
     </table>
   </div>
+  @if (total() > pageSize) {
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      showFirstLastButtons
+      aria-label="Parts pages"
+      (page)="pageIndex.set($event.pageIndex)"
+    />
+  }
 </section>

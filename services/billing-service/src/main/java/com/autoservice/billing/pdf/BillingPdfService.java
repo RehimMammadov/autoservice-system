@@ -148,6 +148,9 @@ public class BillingPdfService {
             notes.add("Loyalty discount applies to clients with " + properties.loyalty().minPreviousVisits()
                     + " or more previous visits.");
         }
+        if (document.getLines().stream().anyMatch(line -> BillingService.ORDERED_BY_CLIENT.equals(line.getNote()))) {
+            notes.add("Service works ordered by the client at reception are approved in advance.");
+        }
         if (document.getWarrantyAmount().signum() > 0) {
             notes.add("Faults that returned within 30 days after the previous repair are fixed free of charge.");
         }

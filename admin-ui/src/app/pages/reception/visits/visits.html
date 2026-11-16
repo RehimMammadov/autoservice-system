@@ -2,7 +2,9 @@
   <div class="card-header toolbar">
     <div>
       <h2 class="card-title"><mat-icon>list_alt</mat-icon>Visits</h2>
-      <p class="card-description">Every car that arrived at the service. The list refreshes live when a status changes.</p>
+      <p class="card-description">
+        Every car that arrived at the service. The list refreshes live when a status changes.
+      </p>
     </div>
     <div class="tools">
       <label class="search">
@@ -55,7 +57,9 @@
       <tbody>
         @switch (visits().state) {
           @case ('loading') {
-            <tr><td colspan="7" class="empty"><mat-spinner diameter="28" /></td></tr>
+            <tr>
+              <td colspan="7" class="empty"><mat-spinner diameter="28" /></td>
+            </tr>
           }
           @case ('error') {
             <tr>
@@ -69,9 +73,19 @@
             @for (row of rows(); track row.visit.id) {
               <tr class="clickable" (click)="openHistory(row.visit)">
                 <td>
-                  <span class="row-text">
-                    <strong>#{{ row.visit.id }}</strong>
-                    <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                  <span class="visit-cell">
+                    <span class="visit-id">#{{ row.visit.id }}</span>
+                    <span class="row-text">
+                      <span class="type-badges" [title]="row.visit.reason ?? ''">
+                        @if (row.visit.visitType === 'SERVICE') {
+                          <span class="badge badge-primary type">Service</span>
+                        }
+                        @if (row.visit.visitType !== 'SERVICE' || row.visit.complaint) {
+                          <span class="badge badge-danger type">Complaint</span>
+                        }
+                      </span>
+                      <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                    </span>
                   </span>
                 </td>
                 <td>
@@ -84,14 +98,20 @@
                   </span>
                 </td>
                 <td>
-                  <span class="row-text">
-                    <span>{{ row.visit.clientName }}</span>
-                    <small>{{ row.visit.clientPhone }}</small>
+                  <span class="client">
+                    <span class="client-icon"><mat-icon>person</mat-icon></span>
+                    <span class="row-text">
+                      <span>{{ row.visit.clientName }}</span>
+                      <small>{{ row.visit.clientPhone }}</small>
+                    </span>
                   </span>
                 </td>
                 <td>
                   @if (row.visit.bayName) {
-                    {{ row.visit.bayName }}
+                    <span class="bay">
+                      <span class="bay-icon"><mat-icon>directions_car</mat-icon></span>
+                      {{ row.visit.bayName }}
+                    </span>
                   } @else if (row.visit.queuePosition) {
                     <span class="badge badge-warning">Queue #{{ row.visit.queuePosition }}</span>
                   } @else {
@@ -100,53 +120,97 @@
                 </td>
                 <td>
                   @if (row.visit.estimatedReadyAt) {
-                    {{ row.visit.estimatedReadyAt | date: 'dd.MM HH:mm' }}
+                    <span class="ready-by">
+                      <mat-icon>schedule</mat-icon>
+                      <span class="row-text">
+                        <span>{{ row.visit.estimatedReadyAt | date: 'dd.MM.yyyy' }}</span>
+                        <small>{{ row.visit.estimatedReadyAt | date: 'HH:mm' }}</small>
+                      </span>
+                    </span>
                   } @else {
                     <span class="muted">-</span>
                   }
                 </td>
-                <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                <td>
+                  <span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span>
+                </td>
                 <td class="actions" (click)="$event.stopPropagation()">
                   @if (busyVisit() === row.visit.id) {
                     <mat-spinner diameter="20" />
                   } @else {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      [matMenuTriggerFor]="menu"
-                      [attr.aria-label]="'Actions for visit ' + row.visit.id"
-                    >
-                      <mat-icon>more_vert</mat-icon>
-                    </button>
-                    <mat-menu #menu="matMenu" xPosition="before">
-                      <button mat-menu-item type="button" (click)="openHistory(row.visit)">
-                        <mat-icon>history</mat-icon>
-                        <span>Car history</span>
-                      </button>
-                      @if (canOpenInspection()) {
-                        <button mat-menu-item type="button" (click)="openInspection(row.visit)">
-                          <mat-icon>fact_check</mat-icon>
-                          <span>Inspection</span>
-                        </button>
-                      }
+                    <div class="row-actions">
                       @if (canRelease() && row.releasable) {
-                        <button mat-menu-item type="button" (click)="release(row.visit)">
+                        <button
+                          mat-flat-button
+                          type="button"
+                          class="release-button"
+                          (click)="release(row.visit)"
+                          [attr.aria-label]="'Release ' + row.visit.plateNumber"
+                        >
                           <mat-icon>key</mat-icon>
-                          <span>Release car</span>
+                          Release
                         </button>
+                      } @else if (row.awaitingPayment) {
+                        <span
+                          class="badge badge-warning awaiting-payment"
+                          [title]="
+                            row.visit.invoiceNumber
+                              ? row.visit.invoiceNumber + ' is not paid yet'
+                              : 'Invoice is being issued'
+                          "
+                        >
+                          <mat-icon>payments</mat-icon>
+                          @if (row.visit.amountDue !== null) {
+                            Due {{ row.visit.amountDue | number: '1.2-2' }}
+                          } @else {
+                            Awaiting invoice
+                          }
+                        </span>
                       }
-                      @if (canCancel() && row.cancellable) {
-                        <button mat-menu-item type="button" (click)="cancel(row.visit)">
-                          <mat-icon>cancel</mat-icon>
-                          <span>Cancel visit</span>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        [matMenuTriggerFor]="menu"
+                        [attr.aria-label]="'Actions for visit ' + row.visit.id"
+                      >
+                        <mat-icon>more_vert</mat-icon>
+                      </button>
+                      <mat-menu #menu="matMenu" xPosition="before">
+                        <button mat-menu-item type="button" (click)="openHistory(row.visit)">
+                          <mat-icon>history</mat-icon>
+                          <span>Car history</span>
                         </button>
-                      }
-                    </mat-menu>
+                        @if (canRegister()) {
+                          <button
+                            mat-menu-item
+                            type="button"
+                            (click)="openNotifications(row.visit)"
+                          >
+                            <mat-icon>notifications</mat-icon>
+                            <span>Notifications</span>
+                          </button>
+                        }
+                        @if (canOpenInspection()) {
+                          <button mat-menu-item type="button" (click)="openInspection(row.visit)">
+                            <mat-icon>fact_check</mat-icon>
+                            <span>Inspection</span>
+                          </button>
+                        }
+                        @if (canCancel() && row.cancellable) {
+                          <button mat-menu-item type="button" (click)="cancel(row.visit)">
+                            <mat-icon>cancel</mat-icon>
+                            <span>Cancel visit</span>
+                          </button>
+                        }
+                      </mat-menu>
+                    </div>
                   }
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="7" class="empty muted">No visits match this filter</td></tr>
+              <tr>
+                <td colspan="7" class="empty muted">No visits match this filter</td>
+              </tr>
             }
           }
         }

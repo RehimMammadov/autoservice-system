@@ -10,14 +10,39 @@ export type VisitStatus =
   | 'REJECTED_BY_CLIENT'
   | 'CANCELLED';
 
+export type VisitType = 'REPAIR' | 'SERVICE';
+
+export interface VisitWorkPart {
+  category: PartCategory;
+  partNumber: string;
+  partName: string;
+  quantity: number;
+}
+
+export interface VisitWork {
+  code: string;
+  title: string;
+  category: Specialization;
+  laborHours: number;
+  parts: VisitWorkPart[];
+}
+
 export interface Visit {
   id: number;
   status: VisitStatus;
+  visitType: VisitType;
   queuePosition: number | null;
-  complaint: string;
+  complaint: string | null;
+  reason: string | null;
+  works: VisitWork[];
   mileage: number | null;
   arrivedAt: string;
   estimatedReadyAt: string | null;
+  paymentRequired: boolean;
+  paid: boolean;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
+  amountDue: number | null;
   clientName: string;
   clientPhone: string;
   plateNumber: string;
@@ -45,6 +70,8 @@ export interface InspectionSummary {
   id: number;
   visitId: number;
   plateNumber: string;
+  visitType: VisitType;
+  clientComplaint: boolean;
   status: InspectionStatus;
   inspectorName: string;
   startedAt: string;
@@ -102,7 +129,7 @@ export interface QueueEntry {
   brand: string;
   model: string;
   clientName: string;
-  complaint: string;
+  complaint: string | null;
   arrivedAt: string;
   waitingMinutes: number;
 }
@@ -134,7 +161,7 @@ export interface VisitDetails extends Visit {
 
 export interface Car {
   id: number;
-  plateNumber: string;
+  plateNumber: string | null;
   vin: string;
   brand: string;
   model: string;
@@ -147,10 +174,17 @@ export interface Car {
   ownerName: string;
 }
 
+export interface PlateRecord {
+  plateNumber: string;
+  assignedAt: string;
+  removedAt: string | null;
+}
+
 export interface CarHistory {
   car: Car;
   totalVisits: number;
   visits: VisitDetails[];
+  plates: PlateRecord[];
 }
 
 export interface Client {
@@ -173,7 +207,72 @@ export interface CreateVisitRequest {
     engineVolume: number | null;
     enginePower: number;
   };
-  complaint: string;
+  visitType: VisitType;
+  complaint: string | null;
+  works: OrderedWork[];
+}
+
+export interface OrderedWork {
+  code: string;
+  parts: { category: PartCategory; partNumber: string; partName: string; quantity: number }[];
+}
+
+export type PartCategory = string;
+export type PartGroup = string;
+
+export interface PartGroupInfo {
+  group: PartGroup;
+  label: string;
+  categories: { code: PartCategory; label: string }[];
+}
+
+export interface Supplier {
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  deliveryDays: number;
+  active: boolean;
+}
+
+export interface NewPartOrderRequest {
+  partNumber: string;
+  name: string;
+  category: PartCategory;
+  brand: string | null;
+  price: number;
+  supplierId: number;
+  quantity: number;
+  unitPrice: number | null;
+}
+
+export interface SparePartRequest {
+  partNumber: string;
+  name: string;
+  category: PartCategory;
+  brand: string | null;
+  supplierId: number | null;
+  purchasePrice: number | null;
+  price: number;
+  stockQuantity: number;
+  minStockLevel: number;
+  reorderQuantity: number;
+}
+
+export interface ServiceWorkSlot {
+  category: PartCategory;
+  label: string;
+  quantity: number;
+  optional: boolean;
+}
+
+export interface ServiceWork {
+  code: string;
+  title: string;
+  description: string | null;
+  category: Specialization;
+  laborHours: number;
+  parts: ServiceWorkSlot[];
 }
 
 export interface FaultPart {
@@ -187,11 +286,17 @@ export interface Fault {
   title: string;
   description: string | null;
   category: Specialization;
+  partGroup?: PartGroup | null;
+  partGroupLabel?: string | null;
+  partCategory?: PartCategory | null;
+  partCategoryLabel?: string | null;
   priority: FaultPriority;
   laborHours: number;
   approval: ApprovalStatus;
   decidedAt: string | null;
   warrantyVisitId: number | null;
+  ordered: boolean;
+  workCode: string | null;
   mechanicId: number;
   mechanicName: string;
   parts: FaultPart[];
@@ -202,6 +307,8 @@ export interface Inspection {
   visitId: number;
   plateNumber: string;
   complaint: string;
+  clientComplaint: boolean;
+  visitType: VisitType;
   status: InspectionStatus;
   inspectorId: number;
   inspectorName: string;
@@ -222,6 +329,8 @@ export interface FaultRequest {
   title: string;
   description: string | null;
   category: Specialization;
+  partGroup: PartGroup | null;
+  partCategory: PartCategory | null;
   priority: FaultPriority;
   laborHours: number;
   parts: FaultPart[];
@@ -231,6 +340,13 @@ export interface CatalogPart {
   id: number;
   partNumber: string;
   name: string;
+  group: PartGroup;
+  groupLabel: string;
+  category: PartCategory;
+  categoryLabel: string;
+  brand: string | null;
+  supplierId: number | null;
+  supplierName: string | null;
   price: number;
   availableQuantity: number;
 }
@@ -239,6 +355,13 @@ export interface StockPart {
   id: number;
   partNumber: string;
   name: string;
+  group: PartGroup;
+  groupLabel: string;
+  category: PartCategory;
+  categoryLabel: string;
+  brand: string | null;
+  supplierId: number | null;
+  supplierName: string | null;
   price: number;
   stockQuantity: number;
   reservedQuantity: number;
@@ -246,6 +369,7 @@ export interface StockPart {
   minStockLevel: number;
   reorderQuantity: number;
   lowStock: boolean;
+  orderedQuantity: number;
   updatedAt: string;
 }
 
@@ -325,3 +449,133 @@ export interface BillingReport {
   repairTime: { visits: number; averageHours: number; minHours: number; maxHours: number };
   bays: { bay: string; visits: number; hours: number; utilizationPercent: number }[];
 }
+
+export type NotificationStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+export type NotificationChannel = 'EMAIL' | 'SMS' | 'NONE';
+
+export interface ClientNotification {
+  id: number;
+  type: string;
+  eventType: string;
+  visitId: number;
+  clientId: number | null;
+  plateNumber: string | null;
+  channel: NotificationChannel;
+  recipient: string | null;
+  subject: string;
+  body: string;
+  status: NotificationStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface ClientCarBrief {
+  id: number;
+  plateNumber: string | null;
+  brand: string;
+  model: string;
+}
+
+export interface ClientSummary {
+  id: number;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  createdAt: string;
+  cars: ClientCarBrief[];
+  visits: number;
+  lastVisitAt: string | null;
+}
+
+export interface ClientHistory {
+  client: Client & { createdAt: string };
+  cars: Car[];
+  totalVisits: number;
+  visits: VisitDetails[];
+}
+
+export interface VisitWorks {
+  visitId: number;
+  inspectionId: number;
+  status: InspectionStatus;
+  inspectorName: string;
+  faults: Fault[];
+}
+
+export interface CarSummary {
+  car: Car;
+  ownerPhone: string;
+  visits: number;
+  lastVisitAt: string | null;
+  lastVisitStatus: VisitStatus | null;
+}
+
+export type StaffNotificationType =
+  | 'NEW_INSPECTION'
+  | 'INSPECTION_COMPLETED'
+  | 'WORKS_APPROVED'
+  | 'REPAIR_DECLINED'
+  | 'PARTS_MISSING'
+  | 'PARTS_ARRIVED'
+  | 'CAR_READY'
+  | 'INVOICE_PAID'
+  | 'SUPPLIER_ORDER_PLACED'
+  | 'SUPPLIER_ORDER_DELIVERED';
+
+export interface StaffNotification {
+  id: number;
+  type: StaffNotificationType;
+  title: string;
+  message: string | null;
+  link: string | null;
+  visitId: number | null;
+  createdAt: string;
+  unread: boolean;
+}
+
+export interface StaffInbox {
+  unread: number;
+  lastReadAt: string;
+  items: StaffNotification[];
+}
+
+export type PartRequestStatus = 'NEW' | 'ORDERED' | 'RECEIVED' | 'ISSUED' | 'USED' | 'REJECTED';
+
+export const PART_REQUEST_STATUSES: PartRequestStatus[] = ['NEW', 'ORDERED', 'RECEIVED', 'ISSUED', 'USED', 'REJECTED'];
+
+export interface PartRequest {
+  id: number;
+  visitId: number;
+  plateNumber: string | null;
+  partId: number | null;
+  partNumber: string | null;
+  partName: string;
+  inCatalog: boolean;
+  availableQuantity: number | null;
+  quantity: number;
+  comment: string | null;
+  requestedBy: string;
+  status: PartRequestStatus;
+  supplierOrderId: number | null;
+  supplierOrderStatus: SupplierOrderStatus | null;
+  expectedAt: string | null;
+  rejectReason: string | null;
+  handledBy: string | null;
+  createdAt: string;
+  orderedAt: string | null;
+  receivedAt: string | null;
+  closedAt: string | null;
+}
+
+export interface NewPartRequest {
+  visitId: number;
+  plateNumber: string | null;
+  partId: number | null;
+  partName: string | null;
+  quantity: number;
+  comment: string | null;
+}
+
+export type PartRequestCounts = Record<PartRequestStatus, number>;

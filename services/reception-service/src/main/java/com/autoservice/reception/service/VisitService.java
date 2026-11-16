@@ -8,16 +8,20 @@ import com.autoservice.common.model.VisitStatus;
 import com.autoservice.reception.dto.request.CancelVisitRequest;
 import com.autoservice.reception.dto.request.CreateVisitRequest;
 import com.autoservice.reception.dto.response.CarHistoryResponse;
+import com.autoservice.reception.dto.response.ClientHistoryResponse;
 import com.autoservice.reception.dto.response.CarsInServiceResponse;
 import com.autoservice.reception.dto.response.VisitResponse;
 import com.autoservice.reception.entity.Car;
 import com.autoservice.reception.entity.Client;
 import com.autoservice.reception.entity.Visit;
+import com.autoservice.reception.entity.VisitWork;
 import com.autoservice.reception.exception.ConflictException;
 import com.autoservice.reception.exception.NotFoundException;
 import com.autoservice.reception.mapper.CarMapper;
+import com.autoservice.reception.mapper.ClientMapper;
 import com.autoservice.reception.mapper.VisitMapper;
 import com.autoservice.reception.messaging.BayMapChangedEvent;
+import com.autoservice.reception.repository.CarRepository;
 import com.autoservice.reception.repository.VisitRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,8 +30,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,9 +56,13 @@ public class VisitService {
     private final ApplicationEventPublisher eventPublisher;
     private final BayAssignmentService bayAssignmentService;
     private final QueueService queueService;
+    private final ServiceWorkService serviceWorkService;
+    private final CarRepository carRepository;
+    private final ClientMapper clientMapper;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
+        List<VisitWork> works = serviceWorkService.resolve(request);
         Client client = clientService.findOrCreate(request.client());
         Car car = carService.registerOrUpdate(request.car(), client);
 
@@ -63,8 +73,12 @@ public class VisitService {
         Visit visit = new Visit();
         visit.setCar(car);
         visit.setClient(client);
-        visit.setComplaint(request.complaint().trim());
+        visit.setVisitType(request.type());
+        visit.setComplaint(request.complaint() == null || request.complaint().isBlank()
+                ? null : request.complaint().trim());
+        works.forEach(visit::addWork);
         visit.setMileage(car.getMileage());
+        visit.setPlateNumber(car.getPlateNumber());
         visit.setStatus(VisitStatus.WAITING_BAY);
         Visit saved = visitRepository.save(visit);
 
@@ -80,7 +94,9 @@ public class VisitService {
                 new CarArrivedEvent.CarInfo(car.getPlateNumber(), car.getVin(), car.getBrand(), car.getModel(),
                         car.getManufactureYear(), saved.getMileage(), car.getFuelType(), car.getEngineVolume(),
                         car.getEnginePower()),
-                saved.getComplaint()));
+                saved.getComplaint(),
+                saved.getVisitType(),
+                saved.getWorks().stream().map(this::toOrderedWork).toList()));
 
         bayAssignmentService.assignOnArrival(saved);
 
@@ -115,6 +131,13 @@ public class VisitService {
         if (!RELEASABLE.contains(visit.getStatus())) {
             throw new ConflictException("Visit " + id + " cannot be released in status " + visit.getStatus()
                     + ", car must be READY or REJECTED_BY_CLIENT");
+        }
+        if (!visit.isPaid()) {
+            throw new ConflictException(visit.getInvoiceNumber() == null
+                    ? "Car " + visit.getCar().getPlateNumber() + " cannot be released: the invoice is not issued yet"
+                    : "Car " + visit.getCar().getPlateNumber() + " cannot be released: invoice "
+                            + visit.getInvoiceNumber() + " is " + visit.getInvoiceStatus() + ", amount due "
+                            + visit.getAmountDue());
         }
 
         visit.setStatus(VisitStatus.RELEASED);
@@ -161,8 +184,21 @@ public class VisitService {
 
     @Transactional
     public void onRepairCompleted(Long visitId) {
+        getForUpdate(visitId).setPaymentRequired(true);
         moveByRepairEvent(visitId, EnumSet.of(VisitStatus.IN_REPAIR), VisitStatus.READY, null,
                 "repair completed, car is ready");
+    }
+
+    @Transactional
+    public void onInvoiceStatusChanged(Long visitId, String invoiceNumber, String status, BigDecimal amountDue) {
+        Visit visit = getForUpdate(visitId);
+        visit.setPaymentRequired(true);
+        visit.setInvoiceNumber(invoiceNumber);
+        visit.setInvoiceStatus(status);
+        visit.setAmountDue(amountDue);
+        log.info("Invoice {} of visit {} ({}) is {}, amount due {}", invoiceNumber, visitId,
+                visit.getCar().getPlateNumber(), status, amountDue);
+        eventPublisher.publishEvent(new BayMapChangedEvent(visit.getBay() != null ? visit.getBay().getId() : null));
     }
 
     private void moveByRepairEvent(Long visitId, Set<VisitStatus> expected, VisitStatus target,
@@ -210,8 +246,29 @@ public class VisitService {
     public CarHistoryResponse findCarHistory(String plateNumber) {
         Car car = carService.getByPlate(plateNumber);
         List<VisitResponse> visits = withQueuePositions(visitMapper.toResponses(
-                visitRepository.findByCarPlateNumberOrderByArrivedAtDesc(car.getPlateNumber())));
-        return new CarHistoryResponse(carMapper.toResponse(car), visits.size(), visits);
+                visitRepository.findByCarIdOrderByArrivedAtDesc(car.getId())));
+        return new CarHistoryResponse(carMapper.toResponse(car), visits.size(), visits, carService.plateHistory(car));
+    }
+
+    private CarArrivedEvent.OrderedWork toOrderedWork(VisitWork work) {
+        return new CarArrivedEvent.OrderedWork(work.getCode(), work.getTitle(), work.getCategory(), work.getLaborHours(),
+                work.getParts().stream()
+                        .map(part -> new CarArrivedEvent.OrderedPart(part.getPartNumber(), part.getPartName(),
+                                part.getQuantity()))
+                        .toList());
+    }
+
+    @Transactional(readOnly = true)
+    public ClientHistoryResponse findClientHistory(Long clientId) {
+        Client client = clientService.get(clientId);
+        List<Visit> visits = visitRepository.findByClientIdOrderByArrivedAtDesc(clientId);
+        Map<Long, Car> cars = new LinkedHashMap<>();
+        carRepository.findByOwnerIdOrderByPlateNumberAsc(clientId).forEach(car -> cars.put(car.getId(), car));
+        visits.forEach(visit -> cars.putIfAbsent(visit.getCar().getId(), visit.getCar()));
+        List<VisitResponse> responses = withQueuePositions(visitMapper.toResponses(visits));
+        return new ClientHistoryResponse(clientMapper.toResponse(client),
+                cars.values().stream().map(carMapper::toResponse).toList(),
+                visits.stream().filter(visit -> visit.getStatus() != VisitStatus.CANCELLED).count(), responses);
     }
 
     private Visit getForUpdate(Long id) {

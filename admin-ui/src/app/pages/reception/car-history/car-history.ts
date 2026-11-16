@@ -5,13 +5,14 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { Car, CarHistory, VisitDetails } from '../../../core/api/models';
 import { ReceptionApi } from '../../../core/api/reception.api';
 import { Remote } from '../../../core/api/remote';
 import { AuthService } from '../../../core/auth/auth.service';
 import { avatarColor, humanize, initials, statusView } from '../../../core/ui/labels';
+import { OilBook } from './oil-book';
 
 export const MIN_SEARCH_LENGTH = 2;
 
@@ -24,6 +25,8 @@ export const MIN_SEARCH_LENGTH = 2;
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    OilBook,
+    RouterLink,
   ],
   templateUrl: './car-history.html',
   styleUrl: './car-history.scss',

@@ -72,6 +72,9 @@ const TITLES: Record<StockAction, string> = {
               }
             </mat-select>
           </mat-form-field>
+          @if (noOffers()) {
+            <p class="error">No supplier sells this part yet. Edit the part and choose its supplier company first.</p>
+          }
           @if (orderTotal(); as total) {
             <p class="muted">Approximate total: {{ total | currency: 'AZN' : 'symbol-narrow' }}</p>
           }
@@ -121,12 +124,14 @@ export class StockDialog {
     supplierId: [null as number | null],
   });
 
-  protected readonly offers = toSignal(
+  private readonly offerList = toSignal<SupplierOffer[] | null>(
     this.data.action === 'order'
       ? this.api.offers(this.data.part.id).pipe(catchError(() => of<SupplierOffer[]>([])))
       : of<SupplierOffer[]>([]),
-    { initialValue: [] as SupplierOffer[] },
+    { initialValue: null },
   );
+  protected readonly offers = computed(() => this.offerList() ?? []);
+  protected readonly noOffers = computed(() => this.offerList()?.length === 0);
 
   private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
 

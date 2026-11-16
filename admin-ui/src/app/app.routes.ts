@@ -43,10 +43,31 @@ export const routes: Routes = [
           },
           {
             path: 'cars',
-            title: 'Car history | AutoService',
-            data: { title: 'Car history' },
+            title: 'Cars | AutoService',
+            data: { title: 'Cars' },
+            loadComponent: () => import('./pages/reception/cars/cars').then((m) => m.CarsPage),
+          },
+          {
+            path: 'clients',
+            title: 'Clients | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Clients', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () => import('./pages/reception/clients/clients').then((m) => m.ClientsPage),
+          },
+          {
+            path: 'clients/:id',
+            title: 'Client | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Client', roles: ['ADMIN'] satisfies Role[] },
+            loadComponent: () => import('./pages/reception/clients/client').then((m) => m.ClientPage),
+          },
+          {
+            path: 'notifications',
+            title: 'Notifications | AutoService',
+            canActivate: [roleGuard],
+            data: { title: 'Notifications', roles: ['ADMIN'] satisfies Role[] },
             loadComponent: () =>
-              import('./pages/reception/car-history/car-history').then((m) => m.CarHistoryPage),
+              import('./pages/reception/notifications/notifications').then((m) => m.NotificationsPage),
           },
           {
             path: 'cars/:plate',
@@ -103,6 +124,12 @@ export const routes: Routes = [
             title: 'Supplier orders | AutoService',
             data: { title: 'Supplier orders' },
             loadComponent: () => import('./pages/warehouse/orders/orders').then((m) => m.OrdersPage),
+          },
+          {
+            path: 'requests',
+            title: 'Part requests | AutoService',
+            data: { title: 'Part requests' },
+            loadComponent: () => import('./pages/warehouse/requests/requests').then((m) => m.PartRequestsPage),
           },
         ],
       },

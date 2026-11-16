@@ -1,8 +1,20 @@
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  FormArray,
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -21,9 +33,23 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { CarHistory, Client, CreateVisitRequest, FUEL_TYPES, FuelType } from '../../../core/api/models';
+import {
+  Car,
+  CarHistory,
+  Client,
+  CreateVisitRequest,
+  FUEL_TYPES,
+  FuelType,
+  PartCategory,
+  ServiceWork,
+  ServiceWorkSlot,
+  StockPart,
+  VisitType,
+} from '../../../core/api/models';
+import { PartsApi } from '../../../core/api/parts.api';
 import { ReceptionApi } from '../../../core/api/reception.api';
 import { errorMessage } from '../../../core/http/problem';
+import { TextCaseDirective, VolumeInputDirective } from '../../../core/ui/input-format';
 import { humanize } from '../../../core/ui/labels';
 import { Notifier } from '../../../core/ui/notifier';
 
@@ -31,29 +57,87 @@ const PLATE = /^[A-Za-z0-9-]{4,12}$/;
 const VIN = /^[A-HJ-NPR-Za-hj-npr-z0-9]{17}$/;
 const PHONE = /^\+?[0-9]{7,15}$/;
 
+export function plateChanges(plate: string, vin: string, plateCar: Car | null, vinCar: Car | null): string[] {
+  if (!VIN.test(vin)) {
+    return [];
+  }
+  const notes: string[] = [];
+  if (plateCar && plateCar.vin !== vin) {
+    const name = `${plateCar.brand} ${plateCar.model}`;
+    notes.push(
+      `Plate ${plate} is now on ${name} (VIN ${plateCar.vin}). It moves to this car, the ${name} keeps its history without a plate.`,
+    );
+  }
+  if (vinCar && vinCar.vin === vin && vinCar.plateNumber !== plate) {
+    const current = vinCar.plateNumber ? `plate ${vinCar.plateNumber}` : 'no plate';
+    notes.push(
+      `This VIN is ${vinCar.brand} ${vinCar.model} with ${current}. The plate changes to ${plate}, all its history is kept.`,
+    );
+  }
+  return notes;
+}
+const HOME_COUNTRY_CODE = '+994';
+const NO_BRAND = 'No brand';
+
 type Lookup =
   | { state: 'idle' }
   | { state: 'searching' }
   | { state: 'new' }
   | { state: 'known'; history: CarHistory; owner: Client | null };
 
+type SlotGroup = FormGroup<{
+  category: FormControl<PartCategory>;
+  label: FormControl<string>;
+  optional: FormControl<boolean>;
+  included: FormControl<boolean>;
+  brand: FormControl<string>;
+  partNumber: FormControl<string>;
+  quantity: FormControl<number>;
+}>;
+
+type WorkGroup = FormGroup<{
+  code: FormControl<string>;
+  slots: FormArray<SlotGroup>;
+}>;
+
+export function normalizePhone(value: string): string {
+  const compact = value.replace(/[\s()-]/g, '');
+  if (!compact || compact.startsWith('+')) {
+    return compact;
+  }
+  return HOME_COUNTRY_CODE + compact.replace(/^0+/, '');
+}
+
+export function brandOf(part: StockPart): string {
+  return part.brand?.trim() || NO_BRAND;
+}
+
+const atLeastOne = (control: AbstractControl): ValidationErrors | null =>
+  (control as FormArray).length > 0 ? null : { required: true };
+
 @Component({
   selector: 'app-arrival',
   imports: [
+    DecimalPipe,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    TextCaseDirective,
+    VolumeInputDirective,
   ],
   templateUrl: './arrival.html',
   styleUrl: './arrival.scss',
 })
 export class ArrivalPage {
   private readonly api = inject(ReceptionApi);
+  private readonly partsApi = inject(PartsApi);
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -61,8 +145,17 @@ export class ArrivalPage {
   protected readonly fuelTypes = FUEL_TYPES;
   protected readonly humanize = humanize;
   protected readonly saving = signal(false);
+  protected readonly submitted = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly lookup = signal<Lookup>({ state: 'idle' });
+  protected readonly products = signal<Partial<Record<PartCategory, StockPart[]>>>({});
+  protected readonly selection = signal<string[]>([]);
+
+  protected readonly catalog = toSignal(
+    this.api.serviceWorks().pipe(catchError(() => of<ServiceWork[]>([]))),
+    { initialValue: [] as ServiceWork[] },
+  );
+
   protected readonly plateHint = computed(() => {
     switch (this.lookup().state) {
       case 'searching':
@@ -75,7 +168,7 @@ export class ArrivalPage {
   });
   protected readonly lastMileage = computed(() => {
     const current = this.lookup();
-    return current.state === 'known' ? current.history.car.mileage : null;
+    return this.sameCar()?.mileage ?? null;
   });
 
   protected readonly form = this.fb.group({
@@ -103,13 +196,108 @@ export class ArrivalPage {
       phone: ['', [Validators.required, Validators.pattern(PHONE)]],
       email: ['', [Validators.email, Validators.maxLength(100)]],
     }),
+    visitType: this.fb.control<VisitType>('REPAIR'),
     complaint: ['', [Validators.required, Validators.maxLength(500)]],
+    works: this.fb.array<WorkGroup>([], atLeastOne),
   });
 
   protected readonly car = this.form.controls.car.controls;
   protected readonly client = this.form.controls.client.controls;
+  protected readonly works = this.form.controls.works;
+  protected readonly visitType = toSignal(this.form.controls.visitType.valueChanges, {
+    initialValue: 'REPAIR' as VisitType,
+  });
+
+  private readonly plateValue = toSignal(
+    this.form.controls.car.controls.plateNumber.valueChanges.pipe(map((value) => value.trim().toUpperCase())),
+    { initialValue: '' },
+  );
+
+  private readonly vinValue = toSignal(
+    this.form.controls.car.controls.vin.valueChanges.pipe(
+      map((value) => value.trim().toUpperCase()),
+      debounceTime(400),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
+
+  private readonly vinCar = toSignal(
+    toObservable(this.vinValue).pipe(
+      switchMap((vin) =>
+        VIN.test(vin) ? this.api.carByVin(vin).pipe(catchError(() => of<Car | null>(null))) : of<Car | null>(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  private readonly plateCar = computed(() => {
+    const lookup = this.lookup();
+    return lookup.state === 'known' ? lookup.history.car : null;
+  });
+
+  protected readonly plateNotes = computed(() =>
+    plateChanges(this.plateValue(), this.vinValue(), this.plateCar(), this.vinCar()),
+  );
+
+  private readonly sameCar = computed(() => {
+    const vin = this.vinValue();
+    const plateCar = this.plateCar();
+    const vinCar = this.vinCar();
+    if (plateCar && plateCar.vin === vin) {
+      return plateCar;
+    }
+    return vinCar && vinCar.vin === vin ? vinCar : null;
+  });
+
+  private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  protected readonly summary = computed(() => {
+    this.formValue();
+    const catalog = new Map(this.catalog().map((work) => [work.code, work]));
+    let hours = 0;
+    let parts = 0;
+    for (const group of this.works.controls) {
+      hours += Number(catalog.get(group.controls.code.value)?.laborHours ?? 0);
+      for (const slot of group.controls.slots.controls) {
+        if (!slot.controls.included.value) {
+          continue;
+        }
+        const product = this.product(slot.controls.category.value, slot.controls.partNumber.value);
+        parts += product ? Number(product.price) * slot.controls.quantity.value : 0;
+      }
+    }
+    return { count: this.works.length, hours, parts };
+  });
 
   constructor() {
+    effect(() => {
+      const known = this.sameCar();
+      this.car.mileage.setValidators([Validators.required, Validators.min(known?.mileage ?? 0)]);
+      this.car.mileage.updateValueAndValidity();
+    });
+
+    this.works.disable();
+
+    this.form.controls.visitType.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
+      const complaint = this.form.controls.complaint;
+      if (type === 'SERVICE') {
+        complaint.setValidators(Validators.maxLength(500));
+        this.works.enable();
+      } else {
+        complaint.setValidators([Validators.required, Validators.maxLength(500)]);
+        this.works.disable();
+      }
+      complaint.updateValueAndValidity();
+    });
+
+    this.client.phone.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
+      const normalized = normalizePhone(value);
+      if (normalized !== value) {
+        this.client.phone.setValue(normalized, { emitEvent: false });
+      }
+    });
+
     this.car.fuelType.valueChanges.pipe(takeUntilDestroyed()).subscribe((fuel) => {
       const volume = this.car.engineVolume;
       if (fuel === 'ELECTRIC') {
@@ -137,8 +325,6 @@ export class ArrivalPage {
             ),
             catchError(() => {
               this.lookup.set({ state: 'new' });
-              this.car.mileage.setValidators([Validators.required, Validators.min(0)]);
-              this.car.mileage.updateValueAndValidity();
               return EMPTY;
             }),
           ),
@@ -151,12 +337,63 @@ export class ArrivalPage {
       });
   }
 
+  protected isSelected(code: string): boolean {
+    return this.selection().includes(code);
+  }
+
+  protected workGroup(code: string): WorkGroup | undefined {
+    return this.works.controls.find((group) => group.controls.code.value === code);
+  }
+
+  protected toggleWork(work: ServiceWork, checked: boolean): void {
+    if (checked) {
+      this.works.push(
+        this.fb.group({
+          code: this.fb.control(work.code),
+          slots: this.fb.array(work.parts.map((slot) => this.slotGroup(slot))),
+        }),
+      );
+      work.parts.forEach((slot) => this.loadProducts(slot.category));
+      this.selection.update((codes) => [...codes, work.code]);
+    } else {
+      const index = this.works.controls.findIndex((group) => group.controls.code.value === work.code);
+      if (index >= 0) {
+        this.works.removeAt(index);
+      }
+      this.selection.update((codes) => codes.filter((code) => code !== work.code));
+    }
+  }
+
+  protected brands(category: PartCategory): string[] {
+    const list = this.products()[category] ?? [];
+    return [...new Set(list.map(brandOf))].sort((a, b) => a.localeCompare(b));
+  }
+
+  protected productsOf(category: PartCategory, brand: string): StockPart[] {
+    return (this.products()[category] ?? []).filter((part) => brandOf(part) === brand);
+  }
+
+  protected product(category: PartCategory, partNumber: string): StockPart | undefined {
+    return (this.products()[category] ?? []).find((part) => part.partNumber === partNumber);
+  }
+
+  protected loaded(category: PartCategory): boolean {
+    return this.products()[category] !== undefined;
+  }
+
+  protected brandChanged(slot: SlotGroup): void {
+    const options = this.productsOf(slot.controls.category.value, slot.controls.brand.value);
+    slot.controls.partNumber.setValue(options.length === 1 ? options[0].partNumber : '');
+  }
+
   protected submit(): void {
+    this.submitted.set(true);
     if (this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
       return;
     }
     const value = this.form.getRawValue();
+    const service = value.visitType === 'SERVICE';
     const request: CreateVisitRequest = {
       client: {
         fullName: value.client.fullName.trim(),
@@ -174,7 +411,23 @@ export class ArrivalPage {
         engineVolume: value.car.fuelType === 'ELECTRIC' ? null : value.car.engineVolume,
         enginePower: value.car.enginePower ?? 0,
       },
-      complaint: value.complaint.trim(),
+      visitType: value.visitType,
+      complaint: value.complaint.trim() || null,
+      works: service
+        ? this.works.controls.map((group) => ({
+            code: group.controls.code.value,
+            parts: group.controls.slots.controls
+              .filter((slot) => slot.controls.included.value)
+              .map((slot) => ({
+                category: slot.controls.category.value,
+                partNumber: slot.controls.partNumber.value,
+                partName:
+                  this.product(slot.controls.category.value, slot.controls.partNumber.value)?.name ??
+                  slot.controls.partNumber.value,
+                quantity: slot.controls.quantity.value,
+              })),
+          }))
+        : [],
     };
     this.saving.set(true);
     this.error.set(null);
@@ -193,6 +446,37 @@ export class ArrivalPage {
       });
   }
 
+  protected includeChanged(slot: SlotGroup, included: boolean): void {
+    const { brand, partNumber } = slot.controls;
+    slot.controls.included.setValue(included);
+    for (const control of [brand, partNumber]) {
+      control.setValidators(included ? Validators.required : null);
+      control.updateValueAndValidity();
+    }
+  }
+
+  private slotGroup(slot: ServiceWorkSlot): SlotGroup {
+    return this.fb.group({
+      category: this.fb.control(slot.category),
+      label: this.fb.control(slot.label),
+      optional: this.fb.control(slot.optional),
+      included: this.fb.control(true),
+      brand: this.fb.control('', Validators.required),
+      partNumber: this.fb.control('', Validators.required),
+      quantity: this.fb.control(slot.quantity, [Validators.required, Validators.min(1), Validators.max(20)]),
+    });
+  }
+
+  private loadProducts(category: PartCategory): void {
+    if (this.loaded(category)) {
+      return;
+    }
+    this.partsApi
+      .byCategory(category)
+      .pipe(catchError(() => of<StockPart[]>([])))
+      .subscribe((parts) => this.products.update((current) => ({ ...current, [category]: parts })));
+  }
+
   private prefill(history: CarHistory, owner: Client | null): void {
     const car = history.car;
     this.form.controls.car.patchValue({
@@ -204,8 +488,6 @@ export class ArrivalPage {
       engineVolume: car.engineVolume,
       enginePower: car.enginePower,
     });
-    this.car.mileage.setValidators([Validators.required, Validators.min(car.mileage)]);
-    this.car.mileage.updateValueAndValidity();
     if (owner) {
       this.form.controls.client.patchValue({
         fullName: owner.fullName,

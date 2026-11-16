@@ -2,6 +2,7 @@ package com.autoservice.parts.repository;
 
 import com.autoservice.parts.entity.SparePart;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +14,7 @@ import java.util.Optional;
 
 public interface SparePartRepository extends JpaRepository<SparePart, Long> {
 
+    @EntityGraph(attributePaths = "supplier")
     List<SparePart> findAllByOrderByPartNumberAsc();
 
     Optional<SparePart> findByPartNumber(String partNumber);

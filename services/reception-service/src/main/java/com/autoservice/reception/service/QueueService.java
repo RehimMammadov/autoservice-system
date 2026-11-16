@@ -54,7 +54,7 @@ public class QueueService {
                 visit.getCar().getModel(),
                 visit.getClient().getFullName(),
                 visit.getClient().getPhone(),
-                visit.getComplaint(),
+                visit.getReason(),
                 visit.getArrivedAt(),
                 Duration.between(visit.getArrivedAt(), now).toMinutes());
     }

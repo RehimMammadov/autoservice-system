@@ -1,8 +1,11 @@
 package com.autoservice.parts.controller;
 
+import com.autoservice.common.model.PartCategory;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.parts.dto.request.SparePartRequest;
 import com.autoservice.parts.dto.request.StockChangeRequest;
 import com.autoservice.parts.dto.request.SupplierOfferRequest;
+import com.autoservice.parts.dto.response.PartGroupResponse;
 import com.autoservice.parts.dto.response.SparePartResponse;
 import com.autoservice.parts.dto.response.SupplierOfferResponse;
 import com.autoservice.parts.service.SparePartService;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,10 +38,18 @@ public class SparePartController {
     private final SparePartService sparePartService;
     private final SupplierService supplierService;
 
-    @Operation(summary = "All spare parts with stock, reserved and available quantity")
+    @Operation(summary = "Spare parts with stock, reserved and available quantity, optionally by group, category and brand")
     @GetMapping
-    public List<SparePartResponse> findAll() {
-        return sparePartService.findAll();
+    public List<SparePartResponse> findAll(@RequestParam(required = false) PartGroup group,
+                                           @RequestParam(required = false) PartCategory category,
+                                           @RequestParam(required = false) String brand) {
+        return sparePartService.findAll(group, category, brand);
+    }
+
+    @Operation(summary = "Part categories grouped: Engine Parts, Filters, Brakes and so on with their subcategories")
+    @GetMapping("/categories")
+    public List<PartGroupResponse> categories() {
+        return PartGroupResponse.all();
     }
 
     @Operation(summary = "Parts whose available quantity is below the minimum stock level")

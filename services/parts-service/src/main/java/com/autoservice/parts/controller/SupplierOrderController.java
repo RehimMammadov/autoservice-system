@@ -1,5 +1,6 @@
 package com.autoservice.parts.controller;
 
+import com.autoservice.parts.dto.request.NewPartOrderRequest;
 import com.autoservice.parts.dto.request.SupplierOrderCreateRequest;
 import com.autoservice.parts.dto.response.SupplierOrderResponse;
 import com.autoservice.parts.model.SupplierOrderStatus;
@@ -45,6 +46,13 @@ public class SupplierOrderController {
     @ResponseStatus(HttpStatus.CREATED)
     public SupplierOrderResponse create(@Valid @RequestBody SupplierOrderCreateRequest request) {
         return supplierOrderService.placeManual(request);
+    }
+
+    @Operation(summary = "Order a part that is not in the catalog yet: it is added with zero stock and ordered")
+    @PostMapping("/new-part")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SupplierOrderResponse createForNewPart(@Valid @RequestBody NewPartOrderRequest request) {
+        return supplierOrderService.placeForNewPart(request);
     }
 
     @Operation(summary = "Supplier delivered the order: stock grows and waiting repairs get their parts")

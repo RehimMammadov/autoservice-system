@@ -33,7 +33,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     List<Visit> findByStatusNotInOrderByArrivedAtAsc(Collection<VisitStatus> statuses);
 
     @EntityGraph(attributePaths = {"car", "client", "bay"})
-    List<Visit> findByCarPlateNumberOrderByArrivedAtDesc(String plateNumber);
+    List<Visit> findByCarIdOrderByArrivedAtDesc(Long carId);
 
     @EntityGraph(attributePaths = {"car", "client"})
     List<Visit> findByStatusOrderByArrivedAtAscIdAsc(VisitStatus status);
@@ -54,4 +54,22 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     long countByStatus(VisitStatus status);
 
     long countByClientIdAndStatusNot(Long clientId, VisitStatus status);
+
+    @EntityGraph(attributePaths = {"car", "client", "bay"})
+    List<Visit> findByClientIdOrderByArrivedAtDesc(Long clientId);
+
+    @Query("""
+            select v.client.id, v.car.id, count(v), max(v.arrivedAt)
+            from Visit v
+            where v.status <> com.autoservice.common.model.VisitStatus.CANCELLED
+            group by v.client.id, v.car.id
+            """)
+    List<Object[]> visitStatsByClientAndCar();
+
+    @Query("""
+            select v.car.id, v.status
+            from Visit v
+            where v.arrivedAt = (select max(o.arrivedAt) from Visit o where o.car = v.car)
+            """)
+    List<Object[]> latestVisitStatusByCar();
 }

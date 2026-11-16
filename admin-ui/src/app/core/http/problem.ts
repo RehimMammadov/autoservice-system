@@ -22,6 +22,12 @@ export function errorMessage(error: HttpErrorResponse): string {
     return 'Server is not reachable. Check that the API gateway is running.';
   }
   const problem = problemOf(error);
+  if (error.status === 429 && !problem?.detail) {
+    const wait = error.headers?.get('Retry-After');
+    return wait
+      ? `Too many requests, try again in ${wait} s.`
+      : 'Too many requests, wait a moment and try again.';
+  }
   if (problem?.errors && Object.keys(problem.errors).length > 0) {
     return Object.entries(problem.errors)
       .map(([field, message]) => `${field}: ${message}`)

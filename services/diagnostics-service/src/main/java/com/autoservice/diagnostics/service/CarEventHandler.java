@@ -16,8 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CarEventHandler {
 
-    private static final String UNKNOWN_COMPLAINT = "Complaint not received from reception";
-
     private final ReceptionVisitRepository receptionVisitRepository;
     private final InspectionService inspectionService;
 
@@ -27,7 +25,8 @@ public class CarEventHandler {
             return;
         }
         receptionVisitRepository.save(ReceptionVisit.from(event));
-        log.info("Visit {} ({}) registered for diagnostics: {}", event.visitId(), event.plateNumber(), event.complaint());
+        log.info("{} visit {} ({}) registered for diagnostics: {}, {} ordered work(s)", event.visitTypeOrDefault(),
+                event.visitId(), event.plateNumber(), event.complaint(), event.worksOrEmpty().size());
     }
 
     @Transactional
@@ -36,7 +35,7 @@ public class CarEventHandler {
                 .ifPresent(visit -> visit.setBayName(event.bayName()));
         String complaint = receptionVisitRepository.findById(event.visitId())
                 .map(ReceptionVisit::getComplaint)
-                .orElse(UNKNOWN_COMPLAINT);
+                .orElse(null);
         inspectionService.startForVisit(event.visitId(), event.plateNumber(), complaint, null)
                 .ifPresentOrElse(
                         inspection -> log.info("Car {} is in {}: inspection {} started automatically",

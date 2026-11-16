@@ -63,7 +63,15 @@
           @default {
             @for (row of rows(); track row.inspection.id) {
               <tr class="clickable" (click)="open(row.inspection)">
-                <td><strong>#{{ row.inspection.id }}</strong></td>
+                <td>
+                  <strong>#{{ row.inspection.id }}</strong>
+                  @if (row.inspection.visitType === 'SERVICE') {
+                    <span class="badge badge-primary type">Service</span>
+                    @if (row.inspection.clientComplaint) {
+                      <span class="badge badge-danger type">Complaint</span>
+                    }
+                  }
+                </td>
                 <td>
                   <span class="row-text">
                     <strong>{{ row.inspection.plateNumber }}</strong>

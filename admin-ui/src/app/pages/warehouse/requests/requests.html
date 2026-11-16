@@ -1,0 +1,191 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>move_to_inbox</mat-icon>Part requests</h2>
+      <p class="card-description">
+        Mechanics ask for parts here. Issue a part that is in stock, order a missing one from a supplier: the request
+        becomes received when the order is delivered.
+      </p>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Part, plate, mechanic, #visit..."
+          aria-label="Search part requests"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Request status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ counts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Request</th>
+          <th>Part</th>
+          <th>Qty</th>
+          <th>In stock</th>
+          <th>Visit</th>
+          <th>Mechanic</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (requests().state) {
+          @case ('loading') {
+            <tr><td colspan="8" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="8" class="empty muted">
+                Parts service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.request.id) {
+              <tr>
+                <td>
+                  <span class="row-text">
+                    <strong>#{{ row.request.id }}</strong>
+                    <small>{{ row.request.createdAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                  </span>
+                </td>
+                <td class="wrap">
+                  <span class="row-text">
+                    <strong>
+                      {{ row.request.partName }}
+                      @if (!row.request.inCatalog) {
+                        <span class="badge badge-warning small">New part</span>
+                      }
+                    </strong>
+                    <small>
+                      {{ row.request.partNumber ?? 'Not in the catalog' }}
+                      @if (row.request.comment) {
+                        · "{{ row.request.comment }}"
+                      }
+                    </small>
+                  </span>
+                </td>
+                <td class="num">{{ row.request.quantity }}</td>
+                <td class="num">
+                  @if (row.request.availableQuantity === null) {
+                    <span class="muted">-</span>
+                  } @else {
+                    <span [class.short]="row.request.availableQuantity < row.request.quantity">
+                      {{ row.request.availableQuantity }}
+                    </span>
+                  }
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>#{{ row.request.visitId }}</span>
+                    <small>{{ row.request.plateNumber ?? '-' }}</small>
+                  </span>
+                </td>
+                <td>{{ row.request.requestedBy }}</td>
+                <td>
+                  <span class="row-text">
+                    <span><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></span>
+                    @if (row.request.status === 'ORDERED' && row.request.supplierOrderId) {
+                      <small>
+                        Order #{{ row.request.supplierOrderId }}
+                        @if (row.request.expectedAt) {
+                          · {{ row.request.expectedAt | date: 'dd.MM' }}
+                        }
+                      </small>
+                    } @else if (row.request.status === 'REJECTED' && row.request.rejectReason) {
+                      <small [title]="row.request.rejectReason">{{ row.request.rejectReason }}</small>
+                    } @else if (row.request.handledBy && row.request.closedAt) {
+                      <small>{{ row.request.handledBy }} · {{ row.request.closedAt | date: 'dd.MM HH:mm' }}</small>
+                    }
+                  </span>
+                </td>
+                <td class="actions">
+                  <span class="request-actions">
+                    @if (canIssue(row.request)) {
+                      <button
+                        mat-flat-button
+                        type="button"
+                        class="release-button"
+                        [disabled]="busy() === row.request.id"
+                        (click)="issue(row.request)"
+                      >
+                        <mat-icon>outbox</mat-icon>
+                        Issue
+                      </button>
+                    }
+                    @if (canOrder(row.request)) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="busy() === row.request.id"
+                        (click)="order(row.request)"
+                      >
+                        <mat-icon>local_shipping</mat-icon>
+                        Order
+                      </button>
+                    }
+                    @if (canReject(row.request) || row.request.status === 'ORDERED') {
+                      <button mat-icon-button type="button" [matMenuTriggerFor]="menu" aria-label="More actions">
+                        <mat-icon>more_vert</mat-icon>
+                      </button>
+                      <mat-menu #menu="matMenu" xPosition="before">
+                        @if (row.request.status === 'ORDERED') {
+                          <button mat-menu-item type="button" (click)="receive(row.request)">
+                            <mat-icon>inventory</mat-icon>
+                            <span>Mark as received</span>
+                          </button>
+                        }
+                        @if (canReject(row.request)) {
+                          <button mat-menu-item type="button" (click)="reject(row.request)">
+                            <mat-icon>block</mat-icon>
+                            <span>Reject</span>
+                          </button>
+                        }
+                      </mat-menu>
+                    }
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty muted">No part requests here</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (total() > pageSize) {
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      showFirstLastButtons
+      aria-label="Request pages"
+      (page)="pageIndex.set($event.pageIndex)"
+    />
+  }
+</section>

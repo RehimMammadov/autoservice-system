@@ -17,8 +17,10 @@ import {
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { NAV_GROUPS, findNavMatch } from '../../core/navigation';
+import { PartRequestCounter } from '../../core/api/part-request-counter';
+import { NAV_GROUPS, NavItem, findNavMatch } from '../../core/navigation';
 import { avatarColor, initials } from '../../core/ui/labels';
+import { NotificationBell } from '../notification-bell/notification-bell';
 
 interface Crumb {
   label: string;
@@ -43,6 +45,7 @@ interface PageInfo {
     MatMenuModule,
     MatSidenavModule,
     MatTooltipModule,
+    NotificationBell,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -50,6 +53,7 @@ interface PageInfo {
 export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly counter = inject(PartRequestCounter);
 
   protected readonly user = this.auth.user;
   protected readonly today = new Date();
@@ -81,6 +85,19 @@ export class Shell {
     ),
     { initialValue: { title: '', crumbs: [], section: null } as PageInfo },
   );
+
+  constructor() {
+    if (this.auth.hasAnyRole(['ADMIN', 'WAREHOUSE'])) {
+      this.counter.start();
+    }
+  }
+
+  protected count(item: NavItem): number {
+    if (item.counter === 'partRequests') {
+      return this.counter.open();
+    }
+    return (item.children ?? []).reduce((sum, child) => sum + this.count(child), 0);
+  }
 
   protected toggleCollapsed(): void {
     this.collapsed.update((value) => !value);

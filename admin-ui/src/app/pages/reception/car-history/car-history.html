@@ -1,4 +1,6 @@
 <div class="page-stack">
+  <a mat-button routerLink="/reception/cars" class="back"><mat-icon>arrow_back</mat-icon>All cars</a>
+
   <section class="card">
     <div class="card-header">
       <div>
@@ -54,7 +56,7 @@
           <section class="card">
             <div class="card-header">
               <div class="car-head">
-                <span class="plate-badge">{{ car.plateNumber }}</span>
+                <span class="plate-badge" [class.removed]="!car.plateNumber">{{ car.plateNumber ?? 'No plate' }}</span>
                 <div>
                   <h2>{{ car.brand }} {{ car.model }}</h2>
                   <p class="muted">VIN {{ car.vin }}</p>
@@ -83,7 +85,26 @@
                 </dd>
               </div>
             </dl>
+            @if (current.data.plates.length > 1 || !car.plateNumber) {
+              <div class="plates">
+                <span class="plates-title"><mat-icon>swap_horiz</mat-icon>Plate history</span>
+                @for (record of current.data.plates; track record.assignedAt) {
+                  <span class="plate-record" [class.current]="!record.removedAt">
+                    <strong>{{ record.plateNumber }}</strong>
+                    <small>
+                      {{ record.assignedAt | date: 'dd.MM.yyyy' }} -
+                      {{ record.removedAt ? (record.removedAt | date: 'dd.MM.yyyy') : 'now' }}
+                    </small>
+                  </span>
+                }
+                @if (!car.plateNumber) {
+                  <span class="muted">The plate was moved to another car, the history stays here.</span>
+                }
+              </div>
+            }
           </section>
+
+          <app-oil-book [visits]="current.data.visits" />
 
           <section class="card">
             <div class="card-header">
@@ -94,7 +115,7 @@
                 <thead>
                   <tr>
                     <th>Visit</th>
-                    <th>Complaint</th>
+                    <th>Reason</th>
                     <th>Mileage</th>
                     <th>Bay</th>
                     <th>Released</th>
@@ -108,9 +129,12 @@
                         <span class="row-text">
                           <strong>#{{ row.visit.id }}</strong>
                           <small>{{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                          @if (row.visit.plateNumber !== car.plateNumber) {
+                            <small>Plate {{ row.visit.plateNumber }}</small>
+                          }
                         </span>
                       </td>
-                      <td class="wrap">{{ row.visit.complaint }}</td>
+                      <td class="wrap">{{ row.visit.reason }}</td>
                       <td>
                         @if (row.visit.mileage !== null) {
                           {{ row.visit.mileage | number }} km

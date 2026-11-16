@@ -1,6 +1,8 @@
 package com.autoservice.diagnostics.entity;
 
 import com.autoservice.common.model.FaultPriority;
+import com.autoservice.common.model.PartCategory;
+import com.autoservice.common.model.PartGroup;
 import com.autoservice.common.model.Specialization;
 import com.autoservice.diagnostics.model.ApprovalStatus;
 import jakarta.persistence.CollectionTable;
@@ -52,6 +54,14 @@ public class Fault {
     private Specialization category;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "part_group", length = 40)
+    private PartGroup partGroup;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "part_category", length = 40)
+    private PartCategory partCategory;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private FaultPriority priority;
 
@@ -67,6 +77,12 @@ public class Fault {
 
     @Column(name = "warranty_visit_id")
     private Long warrantyVisitId;
+
+    @Column(nullable = false)
+    private boolean ordered;
+
+    @Column(name = "work_code", length = 30)
+    private String workCode;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mechanic_id", nullable = false)

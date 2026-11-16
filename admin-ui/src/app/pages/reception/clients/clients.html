@@ -1,0 +1,109 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>groups</mat-icon>Clients</h2>
+      <p class="card-description">
+        Everyone who brought a car to the service. Open a client to see the cars, service history, invoices and
+        notifications.
+      </p>
+    </div>
+    <div class="tools">
+      <span class="summary-chip">Clients <strong>{{ count() }}</strong></span>
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Name, phone, email, plate or car..."
+          aria-label="Search clients"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th>Phone</th>
+          <th>Cars</th>
+          <th>Visits</th>
+          <th>Last visit</th>
+          <th class="actions"><span class="cdk-visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (clients().state) {
+          @case ('loading') {
+            <tr><td colspan="6" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="6" class="empty muted">
+                Reception service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (client of rows(); track client.id) {
+              <tr class="clickable" (click)="open(client)">
+                <td>
+                  <span class="client">
+                    <span class="client-icon"><mat-icon>person</mat-icon></span>
+                    <span class="row-text">
+                      <strong>{{ client.fullName }}</strong>
+                      <small>{{ client.email ?? 'No email' }}</small>
+                    </span>
+                  </span>
+                </td>
+                <td class="phone">{{ client.phone }}</td>
+                <td>
+                  <span class="cars">
+                    @for (car of client.cars; track car.id) {
+                      <span class="car">
+                        <span class="plate" [class.removed]="!car.plateNumber">{{ car.plateNumber ?? 'No plate' }}</span>
+                        <span>{{ car.brand }} {{ car.model }}</span>
+                      </span>
+                    } @empty {
+                      <span class="muted">-</span>
+                    }
+                  </span>
+                </td>
+                <td><span class="visits">{{ client.visits }}</span></td>
+                <td>
+                  @if (client.lastVisitAt) {
+                    <span class="row-text">
+                      <span>{{ client.lastVisitAt | date: 'dd.MM.yyyy' }}</span>
+                      <small>{{ client.lastVisitAt | date: 'HH:mm' }}</small>
+                    </span>
+                  } @else {
+                    <span class="muted">-</span>
+                  }
+                </td>
+                <td class="actions">
+                  <mat-icon class="muted">chevron_right</mat-icon>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty muted">No clients match this search</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (total() > pageSize) {
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      showFirstLastButtons
+      aria-label="Client pages"
+      (page)="pageIndex.set($event.pageIndex)"
+    />
+  }
+</section>
