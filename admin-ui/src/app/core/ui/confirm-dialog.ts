@@ -46,6 +46,7 @@ export interface ConfirmResult {
     .message {
       margin: 0 0 12px;
       color: var(--app-text-muted);
+      white-space: pre-line;
     }
 
     .reason {

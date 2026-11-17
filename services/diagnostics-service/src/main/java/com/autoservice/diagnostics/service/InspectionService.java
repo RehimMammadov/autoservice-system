@@ -1,5 +1,6 @@
 package com.autoservice.diagnostics.service;
 
+import com.autoservice.common.command.ClosePartRequestsCommand;
 import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReleaseReason;
 import com.autoservice.common.command.ReservePartsCommand;
@@ -300,6 +301,8 @@ public class InspectionService {
                 inspection.getTotalLaborHours()));
 
         List<PartLine> parts = partsStatusEvaluator.parts(inspection.getFaults());
+        eventPublisher.publishEvent(ClosePartRequestsCommand.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                inspection.getVisitId(), inspection.getId(), parts.stream().map(PartLine::partNumber).toList()));
         if (parts.isEmpty()) {
             inspection.setPartsStatus(PartsStatus.NOT_REQUIRED);
         } else {

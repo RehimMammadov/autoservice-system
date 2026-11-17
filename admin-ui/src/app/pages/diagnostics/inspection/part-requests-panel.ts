@@ -1,14 +1,18 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, catchError, filter, merge, of, startWith, switchMap, timer } from 'rxjs';
+import { Subject, catchError, filter, finalize, merge, of, startWith, switchMap, timer } from 'rxjs';
 import { CatalogPart, Fault, InspectionStatus, PartRequest } from '../../../core/api/models';
 import { PartsApi } from '../../../core/api/parts.api';
-import { PART_REQUEST_VIEW, canAddToFault } from '../../../core/ui/part-request-status';
+import { AuthService } from '../../../core/auth/auth.service';
+import { errorMessage } from '../../../core/http/problem';
+import { ConfirmResult, confirmAction } from '../../../core/ui/confirm-dialog';
+import { PART_REQUEST_VIEW, canAddToFault, canRemove } from '../../../core/ui/part-request-status';
 import { Notifier } from '../../../core/ui/notifier';
 import { AddToFaultDialog, AddToFaultDialogData } from './add-to-fault-dialog';
 import { RequestPartDialog, RequestPartDialogData } from './request-part-dialog';
@@ -67,6 +71,19 @@ export const PANEL_REFRESH_MS = 20000;
                 </button>
               }
               <span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span>
+              @if (row.canRemove) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="remove"
+                  matTooltip="Remove the request, it is not ordered yet"
+                  [attr.aria-label]="'Remove request #' + row.request.id"
+                  [disabled]="removing() === row.request.id"
+                  (click)="remove(row.request)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
             </li>
           }
         </ul>
@@ -98,7 +115,8 @@ export const PANEL_REFRESH_MS = 20000;
       margin: 0;
     }
 
-    .add {
+    .add,
+    .remove {
       flex: none;
     }
 
@@ -126,7 +144,10 @@ export class PartRequestsPanel {
   private readonly api = inject(PartsApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifier = inject(Notifier);
+  private readonly auth = inject(AuthService);
   private readonly reload$ = new Subject<void>();
+
+  protected readonly removing = signal<number | null>(null);
 
   readonly visitId = input.required<number>();
   readonly plateNumber = input.required<string>();
@@ -160,9 +181,36 @@ export class PartRequestsPanel {
         badge: PART_REQUEST_VIEW[request.status],
         inFault: request.partNumber ? inFault : null,
         canAdd: editable && canAddToFault(request),
+        canRemove: this.canRequest() && canRemove(request, this.auth.user()),
       };
     });
   });
+
+  protected remove(request: PartRequest): void {
+    confirmAction(this.dialog, {
+      title: `Remove request #${request.id}?`,
+      message: `${request.partName} × ${request.quantity} is not ordered yet. The request is deleted and the warehouse is notified.`,
+      confirmLabel: 'Remove',
+      danger: true,
+    })
+      .pipe(
+        filter((result): result is ConfirmResult => result !== undefined),
+        switchMap(() => {
+          this.removing.set(request.id);
+          return this.api.removePartRequest(request.id).pipe(finalize(() => this.removing.set(null)));
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.notifier.success(`Request #${request.id} removed: ${request.partName}`);
+          this.reload$.next();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.notifier.error(errorMessage(error));
+          this.reload$.next();
+        },
+      });
+  }
 
   protected addToFault(request: PartRequest): void {
     const inspectionId = this.inspectionId();

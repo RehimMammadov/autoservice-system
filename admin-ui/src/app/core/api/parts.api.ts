@@ -118,6 +118,10 @@ export class PartsApi {
     return this.http.post<PartRequest>(`/api/parts/requests/${id}/reject`, { reason }, quiet());
   }
 
+  removePartRequest(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/parts/requests/${id}`, quiet());
+  }
+
   deliver(id: number): Observable<SupplierOrder> {
     return this.http.post<SupplierOrder>(`/api/parts/supplier-orders/${id}/deliver`, {});
   }

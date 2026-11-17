@@ -22,6 +22,7 @@ public class RabbitConfig {
 
     private static final List<String> COMMAND_QUEUES =
             List.of(RabbitQueues.PARTS_RESERVE, RabbitQueues.PARTS_RELEASE, RabbitQueues.PARTS_CONSUME,
+                    RabbitQueues.PARTS_REQUESTS_CLOSE,
                     RabbitQueues.BILLING_ESTIMATE, RabbitQueues.BILLING_INVOICE);
 
     @Bean

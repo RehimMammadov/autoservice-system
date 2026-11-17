@@ -23,13 +23,15 @@ import {
   switchMap,
 } from 'rxjs';
 import { DiagnosticsApi } from '../../../core/api/diagnostics.api';
-import { CatalogPart, Fault, Inspection, RepairStage } from '../../../core/api/models';
+import { CatalogPart, Fault, Inspection, PartRequest, RepairStage } from '../../../core/api/models';
+import { PartsApi } from '../../../core/api/parts.api';
 import { Remote } from '../../../core/api/remote';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SKIP_ERROR_NOTIFICATION } from '../../../core/http/http-context';
 import { LiveBoardService } from '../../../core/live/live-board.service';
 import { ConfirmResult, confirmAction } from '../../../core/ui/confirm-dialog';
 import { humanize, priorityView, statusView } from '../../../core/ui/labels';
+import { PART_REQUEST_VIEW, notInFaults } from '../../../core/ui/part-request-status';
 import { Notifier } from '../../../core/ui/notifier';
 import { ApprovalPanel, EstimateSummary } from './approval-panel';
 import { FaultForm } from './fault-form';
@@ -55,6 +57,7 @@ const REPAIR_READY = new Set(['NOT_REQUIRED', 'RESERVED']);
 })
 export class InspectionPage {
   private readonly api = inject(DiagnosticsApi);
+  private readonly partsApi = inject(PartsApi);
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
@@ -172,13 +175,37 @@ export class InspectionPage {
   }
 
   protected complete(inspection: Inspection): void {
-    this.confirm(
-      'Complete the inspection?',
-      this.completeMessage(inspection),
-      'Complete inspection',
-    )
-      .pipe(switchMap(() => this.run(this.api.complete(inspection.id))))
+    this.partsApi
+      .partRequests(null, inspection.visitId)
+      .pipe(
+        catchError(() => of([] as PartRequest[])),
+        map((requests) => notInFaults(requests, inspection.faults)),
+        switchMap((leftOut) =>
+          leftOut.length === 0
+            ? this.confirm('Complete the inspection?', this.completeMessage(inspection), 'Complete inspection')
+            : this.confirm(
+                `${leftOut.length} part request(s) not added to any fault`,
+                this.leftOutMessage(leftOut),
+                'Complete and close requests',
+                true,
+              ),
+        ),
+        switchMap(() => this.run(this.api.complete(inspection.id))),
+      )
       .subscribe(() => this.done('Inspection completed, estimate sent to the client'));
+  }
+
+  private leftOutMessage(requests: PartRequest[]): string {
+    const lines = requests.map(
+      (request) =>
+        `• #${request.id} ${request.partName} × ${request.quantity} (${PART_REQUEST_VIEW[request.status].label.toLowerCase()})`,
+    );
+    return [
+      ...lines,
+      '',
+      'Need the part? Go back and use "Add to fault" in Part requests.',
+      'Completing now closes these requests as "Inspection completed without this part" and asks the warehouse to cancel open supplier orders.',
+    ].join('\n');
   }
 
   private completeMessage(inspection: Inspection): string {

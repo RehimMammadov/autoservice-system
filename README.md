@@ -262,6 +262,7 @@ flowchart TB
 | `parts.reserve.queue` | diagnostics → parts | Hold parts of every fault when the inspection is completed |
 | `parts.release.queue` | diagnostics → parts | Return rejected parts to stock (saga compensation) |
 | `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
+| `parts.requests.close.queue` | diagnostics → parts | Inspection completed: open part requests whose part is in no fault are rejected, the warehouse is told to cancel open supplier orders |
 | `billing.estimate.queue` | diagnostics → billing | Preliminary estimate once part prices are known after the diagnosis |
 | `billing.invoice.queue` | diagnostics → billing | Final invoice for approved works and used parts after the repair |
 | `supplier.order.queue` | parts → internal worker | Auto-reorder when available stock drops below the minimum or a repair waits for a part: cheapest supplier for restocking, fastest one when a car is waiting |

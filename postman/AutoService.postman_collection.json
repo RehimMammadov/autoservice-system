@@ -1235,7 +1235,7 @@
                     "complete"
                   ]
                 },
-                "description": "Parts on hold (RabbitMQ), estimate to billing (RabbitMQ), DiagnosisCompleted (Kafka). Only ordered works: approved automatically."
+                "description": "Parts on hold (RabbitMQ), estimate to billing (RabbitMQ), DiagnosisCompleted (Kafka). Only ordered works: approved automatically. Open part requests of the visit whose part is in no fault are rejected (parts.requests.close.queue), the warehouse gets a bell notice."
               },
               "response": []
             }
@@ -2575,6 +2575,36 @@
                         }
                       }
                     }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Remove Part Request",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "X-User-Name",
+                        "value": "mechanic"
+                      },
+                      {
+                        "key": "X-User-Roles",
+                        "value": "MECHANIC"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{partsUrl}}/api/parts/requests/{{partRequestId}}",
+                      "host": [
+                        "{{partsUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "parts",
+                        "requests",
+                        "{{partRequestId}}"
+                      ]
+                    },
+                    "description": "Only a NEW request, before it is ordered: the mechanic who made it, ADMIN or WAREHOUSE. 204, the warehouse gets a bell notice. Ordered: 409, another mechanic: 422."
                   },
                   "response": []
                 }
