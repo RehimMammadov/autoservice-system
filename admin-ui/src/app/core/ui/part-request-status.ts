@@ -1,4 +1,5 @@
-import { PartRequest, PartRequestStatus } from '../api/models';
+import { Fault, PartRequest, PartRequestStatus } from '../api/models';
+import { CurrentUser } from '../auth/auth.models';
 import { StatusView } from './labels';
 
 export const PART_REQUEST_VIEW: Record<PartRequestStatus, StatusView> = {
@@ -28,6 +29,18 @@ export function isOpen(request: PartRequest): boolean {
 
 export function canAddToFault(request: PartRequest): boolean {
   return isOpen(request) && request.inCatalog && !!request.partNumber;
+}
+
+export function notInFaults(requests: PartRequest[], faults: Fault[]): PartRequest[] {
+  const inFaults = new Set(faults.flatMap((fault) => fault.parts.map((part) => part.partNumber)));
+  return requests.filter((request) => isOpen(request) && !(request.partNumber && inFaults.has(request.partNumber)));
+}
+
+export function canRemove(request: PartRequest, user: CurrentUser | null): boolean {
+  if (request.status !== 'NEW' || user === null) {
+    return false;
+  }
+  return request.requestedBy === user.username || user.roles.some((role) => role === 'ADMIN' || role === 'WAREHOUSE');
 }
 
 export function canReject(request: PartRequest): boolean {

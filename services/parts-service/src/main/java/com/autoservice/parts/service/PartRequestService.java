@@ -1,5 +1,6 @@
 package com.autoservice.parts.service;
 
+import com.autoservice.common.command.ClosePartRequestsCommand;
 import com.autoservice.common.event.parts.PartRequestChangedEvent;
 import com.autoservice.common.event.parts.PartsArrivedEvent;
 import com.autoservice.common.event.parts.PartsReservedEvent;
@@ -40,6 +41,12 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class PartRequestService {
+
+    public static final String CLOSED_BY_INSPECTION = "Inspection completed without this part";
+    public static final String SYSTEM_USER = "system";
+    public static final String REMOVED = "REMOVED";
+
+    private static final Set<String> HANDLING_ROLES = Set.of("ADMIN", "WAREHOUSE");
 
     private static final Set<PartRequestStatus> OPEN = Set.of(PartRequestStatus.NEW, PartRequestStatus.ORDERED,
             PartRequestStatus.RECEIVED);
@@ -176,6 +183,46 @@ public class PartRequestService {
         return toResponse(request);
     }
 
+    @Transactional
+    public void remove(Long id, String username, Set<String> roles) {
+        PartRequest request = getForUpdate(id);
+        if (request.getStatus() != PartRequestStatus.NEW) {
+            throw new ConflictException("Part request " + id + " is "
+                    + request.getStatus().name().toLowerCase(Locale.ROOT)
+                    + ", only a new request that is not ordered yet can be removed");
+        }
+        if (!request.getRequestedBy().equals(username) && roles.stream().noneMatch(HANDLING_ROLES::contains)) {
+            throw new BusinessRuleException("Part request " + id + " was made by " + request.getRequestedBy()
+                    + ", only that mechanic or the warehouse can remove it");
+        }
+        eventPublisher.publishEvent(PartRequestChangedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
+                request.getVisitId(), request.getId(), REMOVED, request.getPartName(), request.getQuantity(),
+                request.getPlateNumber(), request.getRequestedBy(), "Removed by " + username, null, false));
+        requestRepository.delete(request);
+        log.info("Part request {} removed by {}: {} x{} for visit {}", id, username, request.getPartName(),
+                request.getQuantity(), request.getVisitId());
+    }
+
+    @Transactional
+    public int closeNotInFaults(ClosePartRequestsCommand command) {
+        Set<String> inFaults = Set.copyOf(command.faultPartNumbers());
+        int closed = 0;
+        for (PartRequest request : requestRepository.findByVisitIdAndStatusIn(command.visitId(), OPEN)) {
+            if (request.getPartNumber() != null && inFaults.contains(request.getPartNumber())) {
+                continue;
+            }
+            request.setStatus(PartRequestStatus.REJECTED);
+            request.setRejectReason(CLOSED_BY_INSPECTION);
+            request.setClosedAt(Instant.now());
+            request.setHandledBy(SYSTEM_USER);
+            log.info("Part request {} closed: inspection {} of visit {} completed without {}", request.getId(),
+                    command.inspectionId(), command.visitId(), request.getPartName());
+            publish(request, CLOSED_BY_INSPECTION, true);
+            closed++;
+        }
+        return closed;
+    }
+
     @EventListener
     public void onDelivered(SupplierOrderDeliveredEvent event) {
         for (PartRequest request : requestRepository.findBySupplierOrderIdAndStatus(event.orderId(),
@@ -233,9 +280,16 @@ public class PartRequestService {
     }
 
     private void publish(PartRequest request, String reason) {
+        publish(request, reason, false);
+    }
+
+    private void publish(PartRequest request, String reason, boolean closedByInspection) {
+        SupplierOrder order = request.getSupplierOrder();
         eventPublisher.publishEvent(PartRequestChangedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
                 request.getVisitId(), request.getId(), request.getStatus().name(), request.getPartName(),
-                request.getQuantity(), request.getPlateNumber(), request.getRequestedBy(), reason));
+                request.getQuantity(), request.getPlateNumber(), request.getRequestedBy(), reason,
+                order != null && order.getStatus() == SupplierOrderStatus.ORDERED ? order.getId() : null,
+                closedByInspection));
     }
 
     private void requireStatus(PartRequest request, String action, PartRequestStatus... allowed) {

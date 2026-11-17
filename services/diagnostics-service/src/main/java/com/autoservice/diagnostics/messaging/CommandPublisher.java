@@ -1,6 +1,7 @@
 package com.autoservice.diagnostics.messaging;
 
 import com.autoservice.common.command.BillingDocumentCommand;
+import com.autoservice.common.command.ClosePartRequestsCommand;
 import com.autoservice.common.command.ConsumePartsCommand;
 import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReservePartsCommand;
@@ -39,6 +40,13 @@ public class CommandPublisher {
     public void onConsume(ConsumePartsCommand command) {
         send(RabbitQueues.PARTS_CONSUME, command, command.commandId(), command.correlationId(), command.visitId(),
                 "write-off after repair");
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCloseRequests(ClosePartRequestsCommand command) {
+        send(RabbitQueues.PARTS_REQUESTS_CLOSE, command, command.commandId(), command.correlationId(),
+                command.visitId(), "close part requests not added to faults, " + command.faultPartNumbers().size()
+                        + " part number(s) in faults");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

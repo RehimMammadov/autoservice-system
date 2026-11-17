@@ -102,11 +102,26 @@ public class StaffNotificationComposer {
             case "ISSUED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_ISSUED,
                     part + " is issued for " + car, number + " is ready, add the part to the fault.",
                     inspection(event.visitId()), Set.of(MECHANIC));
-            case "REJECTED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_REJECTED,
+            case "REMOVED" -> new StaffMessage(StaffNotificationType.PART_REQUEST_REMOVED,
+                    number + " removed: " + part, event.reason() + " before it was ordered, nothing to do for " + car
+                    + ".", REQUESTS, Set.of(ADMIN, WAREHOUSE));
+            case "REJECTED" -> event.closedByInspection() ? closedByInspection(event, number, part, car)
+                    : new StaffMessage(StaffNotificationType.PART_REQUEST_REJECTED,
                     number + " rejected: " + part, "Reason: " + event.reason() + ".",
                     inspection(event.visitId()), Set.of(ADMIN, MECHANIC));
             default -> null;
         };
+    }
+
+    private StaffMessage closedByInspection(PartRequestChangedEvent event, String number, String part, String car) {
+        String text = "The inspection of " + car + " was completed without this part.";
+        if (event.openSupplierOrderId() == null) {
+            return new StaffMessage(StaffNotificationType.PART_REQUEST_CLOSED, number + " closed: " + part, text,
+                    REQUESTS, Set.of(ADMIN, WAREHOUSE));
+        }
+        return new StaffMessage(StaffNotificationType.PART_REQUEST_CLOSED, number + " closed: " + part,
+                text + " Cancel supplier order #" + event.openSupplierOrderId() + " if the part is not needed in stock.",
+                "/warehouse/orders", Set.of(ADMIN, WAREHOUSE));
     }
 
     private String arrivedText(CarArrivedEvent event) {

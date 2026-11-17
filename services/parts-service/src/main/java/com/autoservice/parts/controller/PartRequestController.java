@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,8 +23,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Tag(name = "Part requests", description = "Mechanic asks the warehouse for a part: order from a supplier, receive, issue or reject")
 @RestController
@@ -93,5 +97,16 @@ public class PartRequestController {
                                       @RequestHeader(name = MessageHeaders.USER_NAME, defaultValue = UNKNOWN_USER)
                                       String username) {
         return partRequestService.reject(id, request.reason(), username);
+    }
+
+    @Operation(summary = "Remove a new request before it is ordered: the mechanic who made it or the warehouse")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long id,
+                       @RequestHeader(name = MessageHeaders.USER_NAME, defaultValue = UNKNOWN_USER) String username,
+                       @RequestHeader(name = MessageHeaders.USER_ROLES, required = false) String roles) {
+        Set<String> userRoles = roles == null ? Set.of()
+                : Arrays.stream(roles.split(",")).map(String::trim).collect(Collectors.toSet());
+        partRequestService.remove(id, username, userRoles);
     }
 }

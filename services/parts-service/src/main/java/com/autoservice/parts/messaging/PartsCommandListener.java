@@ -1,10 +1,12 @@
 package com.autoservice.parts.messaging;
 
+import com.autoservice.common.command.ClosePartRequestsCommand;
 import com.autoservice.common.command.ConsumePartsCommand;
 import com.autoservice.common.command.ReleasePartsCommand;
 import com.autoservice.common.command.ReservePartsCommand;
 import com.autoservice.common.messaging.MessageHeaders;
 import com.autoservice.common.messaging.RabbitQueues;
+import com.autoservice.parts.service.PartRequestService;
 import com.autoservice.parts.service.ReservationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Component;
 public class PartsCommandListener {
 
     private final ReservationService reservationService;
+    private final PartRequestService partRequestService;
 
     @RabbitListener(queues = RabbitQueues.PARTS_RESERVE)
     public void onReserve(@Payload ReservePartsCommand command,
@@ -47,6 +50,16 @@ public class PartsCommandListener {
         withCorrelation(correlationId, command.correlationId(), () -> {
             log.info("Received consume command {} for visit {}", command.commandId(), command.visitId());
             reservationService.consume(command);
+        });
+    }
+
+    @RabbitListener(queues = RabbitQueues.PARTS_REQUESTS_CLOSE)
+    public void onCloseRequests(@Payload ClosePartRequestsCommand command,
+                                @Header(name = MessageHeaders.CORRELATION_ID, required = false) String correlationId) {
+        withCorrelation(correlationId, command.correlationId(), () -> {
+            int closed = partRequestService.closeNotInFaults(command);
+            log.info("Received close requests command {} for visit {}: {} open request(s) closed",
+                    command.commandId(), command.visitId(), closed);
         });
     }
 
