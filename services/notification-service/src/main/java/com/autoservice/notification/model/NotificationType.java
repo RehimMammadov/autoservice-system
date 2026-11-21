@@ -14,5 +14,6 @@ public enum NotificationType {
     PAYMENT_RECEIVED,
     INVOICE_PAID,
     CAR_RELEASED,
-    VISIT_CANCELLED
+    VISIT_CANCELLED,
+    MAINTENANCE_DUE
 }

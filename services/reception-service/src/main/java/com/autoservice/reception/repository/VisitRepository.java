@@ -47,6 +47,8 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
 
     boolean existsByCarIdAndStatusNotIn(Long carId, Collection<VisitStatus> statuses);
 
+    Optional<Visit> findFirstByCarIdAndStatusNotOrderByArrivedAtDesc(Long carId, VisitStatus status);
+
     boolean existsByBayId(Long bayId);
 
     long countByStatusNotIn(Collection<VisitStatus> statuses);

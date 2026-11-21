@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${'Service history ' + doc.car.plateNumber}">Service history</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 16mm 14mm 18mm 14mm;
+            @bottom-center {
+                content: "Page " counter(page) " of " counter(pages);
+                font-family: Helvetica, sans-serif;
+                font-size: 8pt;
+                color: #8a8f98;
+            }
+        }
+        body { font-family: Helvetica, sans-serif; font-size: 9pt; color: #1f2430; }
+        .header { width: 100%; border-bottom: 2px solid #1f4e79; padding-bottom: 8px; margin-bottom: 12px; }
+        .header td { vertical-align: top; }
+        .company { font-size: 15pt; font-weight: bold; color: #1f4e79; }
+        .muted { color: #6b7280; }
+        .doc-title { font-size: 18pt; font-weight: bold; text-align: right; color: #1f4e79; }
+        .doc-meta { text-align: right; }
+        .cards { width: 100%; border-spacing: 6px 0; margin: 0 -6px 12px -6px; }
+        .card { vertical-align: top; border: 1px solid #d9dee7; border-radius: 4px; padding: 7px 9px; }
+        .card h3 { margin: 0 0 5px 0; font-size: 9pt; text-transform: uppercase; color: #1f4e79; letter-spacing: 0.5px; }
+        .kv { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .kv td { padding: 1.5px 0; vertical-align: top; }
+        .kv td.k { color: #6b7280; }
+        h2 { font-size: 11pt; color: #1f4e79; margin: 14px 0 6px 0; }
+        table.lines { width: 100%; border-collapse: collapse; }
+        table.lines th { background: #1f4e79; color: #ffffff; font-weight: bold; padding: 5px 4px; text-align: left; font-size: 8.5pt; }
+        table.lines td { padding: 4px; border-bottom: 1px solid #e5e8ee; vertical-align: top; }
+        tr { page-break-inside: avoid; }
+        .num { text-align: right; white-space: nowrap; }
+        .nowrap { white-space: nowrap; }
+        .visit { padding-left: 10px; }
+        .small { font-size: 7.5pt; color: #6b7280; }
+        .empty { color: #6b7280; font-style: italic; padding: 6px 4px; }
+        .status { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 7.5pt; font-weight: bold; }
+        .status.due { background: #fdecea; color: #b42318; }
+        .status.due-soon { background: #fff4e0; color: #9a5b00; }
+        .status.no-data { background: #eef0f4; color: #4b5563; }
+        .status.ok { background: #e7f6ec; color: #1e7b3a; }
+        .summary { margin: 0 0 6px 0; padding: 6px 9px; background: #f4f6f9; border-left: 3px solid #1f4e79; font-size: 8.5pt; }
+        .works { margin: 2px 0 0 0; padding-left: 12px; }
+        .works li { margin: 1px 0; }
+    </style>
+</head>
+<body>
+
+<table class="header">
+    <tr>
+        <td>
+            <div class="company" th:text="${doc.company.name}">AutoService</div>
+            <div class="muted" th:text="${doc.company.address}">Address</div>
+            <div class="muted" th:text="${doc.company.phone}">Phone</div>
+        </td>
+        <td>
+            <div class="doc-title">SERVICE HISTORY</div>
+            <div class="doc-meta"><strong th:text="${doc.car.plateNumber}">10-AA-100</strong></div>
+            <div class="doc-meta muted" th:text="${'Generated ' + doc.generatedAt}">Generated</div>
+        </td>
+    </tr>
+</table>
+
+<table class="cards">
+    <tr>
+        <td class="card" style="width: 38%">
+            <h3>Owner</h3>
+            <table class="kv">
+                <colgroup><col style="width: 24%"/><col/></colgroup>
+                <tr><td class="k">Name</td><td th:text="${doc.owner.name}">-</td></tr>
+                <tr><td class="k">Phone</td><td th:text="${doc.owner.phone}">-</td></tr>
+                <tr><td class="k">Email</td><td th:text="${doc.owner.email}">-</td></tr>
+            </table>
+        </td>
+        <td class="card" style="width: 36%">
+            <h3>Car</h3>
+            <table class="kv">
+                <colgroup><col style="width: 30%"/><col/></colgroup>
+                <tr><td class="k">Car</td><td><strong th:text="${doc.car.model}">-</strong></td></tr>
+                <tr><td class="k">VIN</td><td th:text="${doc.car.vin}">-</td></tr>
+                <tr><td class="k">Year</td><td th:text="${doc.car.year}">-</td></tr>
+                <tr><td class="k">Mileage</td><td th:text="${doc.car.mileage}">-</td></tr>
+            </table>
+        </td>
+        <td class="card" style="width: 26%">
+            <h3>Engine</h3>
+            <table class="kv">
+                <colgroup><col style="width: 44%"/><col/></colgroup>
+                <tr><td class="k">Fuel</td><td th:text="${doc.car.fuelType}">-</td></tr>
+                <tr><td class="k">Engine</td><td th:text="${doc.car.engine}">-</td></tr>
+                <tr><td class="k">Oil every</td><td th:text="${doc.car.oilInterval}">-</td></tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<p class="small" th:if="${!doc.plates.isEmpty()}" th:text="${'Plate history: ' + #strings.listJoin(doc.plates, '; ')}">Plates</p>
+
+<h2>Maintenance plan</h2>
+<p class="summary" th:text="${doc.dueCount == 0 ? 'No maintenance works are due at ' + doc.car.mileage + '.'
+        : doc.dueCount + ' work(s) are due or due soon at ' + doc.car.mileage + '.'}">Summary</p>
+<table class="lines">
+    <thead>
+    <tr>
+        <th style="width: 20%">Work</th>
+        <th style="width: 12%">Status</th>
+        <th style="width: 25%">Last done</th>
+        <th style="width: 19%">Next</th>
+        <th>Note</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${doc.plan}">
+        <td><strong th:text="${row.title}">Engine oil</strong></td>
+        <td><span class="status" th:classappend="${row.tone}" th:text="${row.status}">Ok</span></td>
+        <td th:text="${row.last}">-</td>
+        <td th:text="${row.next}">-</td>
+        <td class="small" th:text="${row.note}">-</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Oil service book</h2>
+<table class="lines">
+    <thead>
+    <tr>
+        <th style="width: 5%">#</th>
+        <th style="width: 11%">Date</th>
+        <th style="width: 12%" class="num">Mileage</th>
+        <th>Engine oil</th>
+        <th style="width: 19%">Oil filter</th>
+        <th style="width: 11%" class="num">Interval</th>
+        <th style="width: 12%" class="num">Next due</th>
+        <th style="width: 7%" class="visit">Visit</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${doc.oilChanges}">
+        <td th:text="${row.index}">1</td>
+        <td th:text="${row.date}">-</td>
+        <td class="num" th:text="${row.mileage}">-</td>
+        <td th:text="${row.oil}">-</td>
+        <td th:text="${row.filter}">-</td>
+        <td class="num" th:text="${row.interval}">-</td>
+        <td class="num" th:text="${row.nextDue}">-</td>
+        <td class="visit" th:text="${'#' + row.visitId}">#1</td>
+    </tr>
+    <tr th:if="${doc.oilChanges.isEmpty()}">
+        <td colspan="8" class="empty">No oil changes in the service yet</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Visits</h2>
+<table class="lines">
+    <thead>
+    <tr>
+        <th style="width: 9%">Visit</th>
+        <th style="width: 16%">Arrived</th>
+        <th style="width: 12%" class="num">Mileage</th>
+        <th>Works and complaint</th>
+        <th style="width: 15%">Status</th>
+        <th style="width: 11%">Released</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${doc.visits}">
+        <td>
+            <strong th:text="${'#' + row.id}">#1</strong>
+            <div class="small" th:text="${row.type}">Service</div>
+        </td>
+        <td>
+            <span class="nowrap" th:text="${row.date}">-</span>
+            <div class="small" th:text="${row.plate}">plate</div>
+        </td>
+        <td class="num" th:text="${row.mileage}">-</td>
+        <td>
+            <ul class="works" th:if="${!row.works.isEmpty()}">
+                <li th:each="work : ${row.works}" th:text="${work}">Work</li>
+            </ul>
+            <div class="small" th:if="${row.reason != null}" th:text="${'Complaint: ' + row.reason}">Complaint</div>
+        </td>
+        <td th:text="${row.status}">-</td>
+        <td th:text="${row.released}">-</td>
+    </tr>
+    <tr th:if="${doc.visits.isEmpty()}">
+        <td colspan="6" class="empty">No visits yet</td>
+    </tr>
+    </tbody>
+</table>
+
+</body>
+</html>

@@ -12,6 +12,7 @@ import com.autoservice.reception.exception.BusinessRuleException;
 import com.autoservice.reception.exception.ConflictException;
 import com.autoservice.reception.exception.NotFoundException;
 import com.autoservice.reception.mapper.CarMapper;
+import com.autoservice.reception.model.MaintenanceItem;
 import com.autoservice.reception.repository.CarPlateRepository;
 import com.autoservice.reception.repository.CarRepository;
 import com.autoservice.reception.repository.VisitRepository;
@@ -143,6 +144,9 @@ public class CarService {
         car.setFuelType(request.fuelType());
         car.setEngineVolume(request.engineVolume());
         car.setEnginePower(request.enginePower());
+        if (request.oilIntervalKm() != null) {
+            car.setOilIntervalKm(request.oilIntervalKm());
+        }
         car.setOwner(owner);
         return car;
     }
@@ -151,6 +155,8 @@ public class CarService {
         Car car = carMapper.toEntity(request);
         car.setPlateNumber(plate);
         car.setVin(vin);
+        car.setOilIntervalKm(request.oilIntervalKm() != null ? request.oilIntervalKm()
+                : MaintenanceItem.DEFAULT_OIL_INTERVAL);
         car.setOwner(owner);
         Car saved = carRepository.save(car);
         carPlateRepository.save(new CarPlate(saved, plate, Instant.now()));

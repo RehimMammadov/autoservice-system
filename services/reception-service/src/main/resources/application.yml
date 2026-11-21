@@ -50,6 +50,13 @@ spring:
 app:
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
+  maintenance:
+    time-zone: Asia/Baku
+    reminder-cron: ${MAINTENANCE_REMINDER_CRON:0 0 9 * * *}
+    remind-on-release: true
+    company-name: AutoService Baku
+    company-phone: "+994 12 555 00 00"
+    company-address: 25 Heydar Aliyev Ave, Baku, Azerbaijan
 
 management:
   health:
