@@ -172,7 +172,7 @@ The bell in the header shows the unread count, refreshes every 10 seconds, pops 
 
 ```mermaid
 flowchart TB
-    UI["🖥 admin-ui<br/>Angular · :4200"]
+    UI["🖥 web<br/>Angular · :4200"]
     GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT + rate limit · :8080"]
 
     subgraph Services
@@ -232,7 +232,7 @@ flowchart TB
 | **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
 | **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history; in-app staff notifications by role | `notification_db` |
 | **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
-| **admin-ui** | 4200 | – | Admin panel | – |
+| **web** | 4200 | – | Admin panel | – |
 
 ---
 
@@ -381,7 +381,7 @@ autoservice/
 │   ├── parts-service/
 │   ├── billing-service/
 │   └── notification-service/
-├── admin-ui/                # Angular
+├── web/                     # Angular
 ├── docker/                  # postgres init script, etc.
 ├── docker-compose.yml
 ├── k8s/                     # plain Kubernetes manifests
@@ -601,10 +601,10 @@ mvn -pl services/api-gateway spring-boot:run
 | notification-service | http://localhost:8085/swagger-ui.html | http://localhost:8085/actuator/health |
 | api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
 
-### Run admin-ui
+### Run web
 
 ```bash
-cd admin-ui
+cd web
 npm ci
 npm start
 ```
