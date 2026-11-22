@@ -41,6 +41,8 @@ public class BillingMapper {
                 document.getSubtotal(),
                 document.getDiscountPercent(),
                 document.getDiscountAmount(),
+                document.getBonusPointsSpent(),
+                document.getBonusPointsEarned(),
                 document.getWarrantyAmount(),
                 document.getTotal(),
                 document.getPrepaymentRequired(),

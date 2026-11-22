@@ -13,6 +13,7 @@ import { BillingApi } from '../../core/api/billing.api';
 import { BillingDocument, PAYMENT_METHODS, PaymentMethod } from '../../core/api/models';
 import { errorMessage } from '../../core/http/problem';
 import { humanize } from '../../core/ui/labels';
+import { bonusesFor } from './bonus';
 
 export interface PaymentDialogData {
   document: BillingDocument;
@@ -67,6 +68,9 @@ const ICONS: Record<PaymentMethod, string> = {
           }
         </mat-button-toggle-group>
       </form>
+      @if (!data.prepayment && data.document.client.id !== null) {
+        <p class="muted note">When the invoice is paid in full the client earns {{ earns }} bonuses.</p>
+      }
       <p class="muted note">The payment is only recorded here, no money is charged.</p>
       @if (error(); as message) {
         <p class="error" role="alert">{{ message }}</p>
@@ -122,6 +126,7 @@ export class PaymentDialog {
   protected readonly icons = ICONS;
   protected readonly humanize = humanize;
   protected readonly currency = this.data.document.currency;
+  protected readonly earns = bonusesFor(this.data.document.total);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 

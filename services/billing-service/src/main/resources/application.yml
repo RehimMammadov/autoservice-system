@@ -48,9 +48,14 @@ app:
       name: AutoService Baku
       address: 25 Heydar Aliyev Ave, Baku, Azerbaijan
       phone: "+994 12 555 00 00"
-    loyalty:
-      min-previous-visits: 5
-      discount-percent: 10.00
+    bonus:
+      tiers:
+        - points: 1000
+          percent: 5.00
+        - points: 2500
+          percent: 10.00
+        - points: 5000
+          percent: 15.00
     prepayment:
       parts-threshold: 300.00
       percent: 50.00

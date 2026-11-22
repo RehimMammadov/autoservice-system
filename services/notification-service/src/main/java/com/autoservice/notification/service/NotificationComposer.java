@@ -78,7 +78,8 @@ public class NotificationComposer {
                             "You can pick it up at " + properties.companyName() + ", "
                                     + properties.companyAddress() + ".",
                             "The invoice will be sent to you shortly."));
-            case InvoiceStatusChangedEvent invoice -> invoice(invoice, car);
+            case InvoiceStatusChangedEvent invoice -> invoice.discountChanged() && !"PAID".equals(invoice.status())
+                    ? null : invoice(invoice, car);
             case CarReleasedEvent ignored -> new Message(NotificationType.CAR_RELEASED,
                     "Thank you for visiting " + properties.companyName(),
                     List.of("Your " + car + " was handed over to you.",
@@ -164,9 +165,7 @@ public class NotificationComposer {
         String currency = event.currency() == null ? "" : " " + event.currency();
         return switch (event.status()) {
             case "PAID" -> new Message(NotificationType.INVOICE_PAID, "Invoice " + event.invoiceNumber() + " is paid",
-                    List.of("Invoice " + event.invoiceNumber() + " for " + car + " is paid in full: "
-                                    + money(event.total()) + currency + ".",
-                            "Thank you!"));
+                    paidLines(event, car, currency));
             case "PARTIALLY_PAID" -> new Message(NotificationType.PAYMENT_RECEIVED,
                     "Payment received for " + event.invoiceNumber(),
                     List.of("We received your payment for invoice " + event.invoiceNumber() + ".",
@@ -176,6 +175,19 @@ public class NotificationComposer {
                             "Amount due: " + money(event.amountDue()) + currency + ".",
                             "You can pay by cash, card or bank transfer."));
         };
+    }
+
+    private List<String> paidLines(InvoiceStatusChangedEvent event, String car, String currency) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Invoice " + event.invoiceNumber() + " for " + car + " is paid in full: " + money(event.total())
+                + currency + ".");
+        if (event.bonusEarned() != null && event.bonusEarned() > 0) {
+            lines.add("You earned " + event.bonusEarned() + " bonuses"
+                    + (event.bonusBalance() == null ? "." : ", your balance is " + event.bonusBalance() + " bonuses.")
+                    + " Use them for a discount on your next visit.");
+        }
+        lines.add("Thank you!");
+        return lines;
     }
 
     private String names(List<PricedPartLine> parts) {

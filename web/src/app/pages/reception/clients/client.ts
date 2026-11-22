@@ -13,6 +13,8 @@ import { DiagnosticsApi } from '../../../core/api/diagnostics.api';
 import {
   ApprovalStatus,
   BillingDocument,
+  BonusAccount,
+  BonusOperation,
   Car,
   Client,
   ClientHistory,
@@ -36,7 +38,13 @@ const NOTIFICATION_STATUS: Record<NotificationStatus, StatusView> = {
   SKIPPED: { label: 'Skipped', tone: 'neutral' },
 };
 
-export type ClientTab = 'cars' | 'history' | 'invoices' | 'notifications';
+export type ClientTab = 'cars' | 'history' | 'invoices' | 'bonuses' | 'notifications';
+
+export const BONUS_OPERATION_VIEW: Record<BonusOperation, { label: string; tone: string; sign: string }> = {
+  EARNED: { label: 'Earned', tone: 'success', sign: '+' },
+  SPENT: { label: 'Spent', tone: 'primary', sign: '-' },
+  RETURNED: { label: 'Returned', tone: 'neutral', sign: '+' },
+};
 
 export interface InvoiceTotals {
   total: number;
@@ -136,6 +144,26 @@ export class ClientPage {
     ),
     { initialValue: { state: 'loading' } as Remote<BillingDocument[]> },
   );
+
+  protected readonly bonuses = toSignal(
+    toObservable(this.clientId).pipe(
+      switchMap((id) =>
+        merge(this.reloadInvoices$, this.reloadHistory$).pipe(
+          startWith(null),
+          switchMap(() => load(this.billing.bonuses(id))),
+          startWith<Remote<BonusAccount>>({ state: 'loading' }),
+        ),
+      ),
+    ),
+    { initialValue: { state: 'loading' } as Remote<BonusAccount> },
+  );
+
+  protected readonly bonusAccount = computed(() => {
+    const bonuses = this.bonuses();
+    return bonuses.state === 'ready' ? bonuses.data : null;
+  });
+
+  protected readonly bonusOperation = BONUS_OPERATION_VIEW;
 
   protected readonly sentNotifications = toSignal(
     toObservable(this.clientId).pipe(
@@ -261,6 +289,7 @@ export class ClientPage {
       cars: this.cars().length,
       history: this.visits().length,
       invoices: this.invoiceList().length,
+      bonuses: this.bonusAccount()?.transactions.length ?? 0,
       notifications: notifications.state === 'ready' ? notifications.data.length : 0,
     };
   });
@@ -269,6 +298,7 @@ export class ClientPage {
     { key: 'history', label: 'Service history', icon: 'history' },
     { key: 'cars', label: 'Cars', icon: 'directions_car' },
     { key: 'invoices', label: 'Invoices', icon: 'receipt_long' },
+    { key: 'bonuses', label: 'Bonuses', icon: 'redeem' },
     { key: 'notifications', label: 'Notifications', icon: 'notifications' },
   ];
 

@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,6 +22,8 @@ import { BillingDocument, DocumentStatus } from '../../../core/api/models';
 import { Remote } from '../../../core/api/remote';
 import { avatarColor, initials, statusView } from '../../../core/ui/labels';
 import { Notifier } from '../../../core/ui/notifier';
+import { canChangeBonus } from '../bonus';
+import { BonusDialog, BonusDialogData } from '../bonus-dialog';
 import { PaymentDialog, PaymentDialogData } from '../payment-dialog';
 
 interface DocumentTab {
@@ -49,8 +51,25 @@ export function prepaymentLeft(document: BillingDocument): number {
 
 @Component({
   selector: 'app-billing-documents',
-  imports: [CurrencyPipe, DatePipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   templateUrl: './documents.html',
+  styles: `
+    .earned {
+      color: var(--app-success);
+    }
+
+    .bonus-on {
+      color: var(--app-success);
+    }
+  `,
 })
 export class DocumentsPage {
   private readonly api = inject(BillingApi);
@@ -135,6 +154,7 @@ export class DocumentsPage {
         color: avatarColor(document.client.name),
         badge: statusView(document.status),
         payable: this.isInvoices() ? document.amountDue > 0 : prepaymentLeft(document) > 0,
+        bonus: this.isInvoices() && canChangeBonus(document),
       }));
   });
 
@@ -150,6 +170,25 @@ export class DocumentsPage {
       .pipe(filter((updated): updated is BillingDocument => updated !== undefined))
       .subscribe((updated) => {
         this.notifier.success(`${updated.number}: ${statusView(updated.status).label}`);
+        this.reload$.next();
+      });
+  }
+
+  protected bonuses(document: BillingDocument): void {
+    this.dialog
+      .open<BonusDialog, BonusDialogData, BillingDocument>(BonusDialog, {
+        data: { document },
+        width: '560px',
+        maxWidth: 'calc(100vw - 32px)',
+      })
+      .afterClosed()
+      .pipe(filter((updated): updated is BillingDocument => updated !== undefined))
+      .subscribe((updated) => {
+        this.notifier.success(
+          updated.bonusPointsSpent > 0
+            ? `${updated.number}: -${updated.discountPercent}% for ${updated.bonusPointsSpent} bonuses`
+            : `${updated.number}: bonus discount removed`,
+        );
         this.reload$.next();
       });
   }
