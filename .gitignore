@@ -13,3 +13,5 @@ web/.angular/
 .env
 .DS_Store
 Thumbs.db
+
+.mcp.json
