@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -100,8 +101,11 @@ public class BillingPdfService {
         totals.add(new PdfView.Total("Parts", money(document.getPartsTotal()) + " " + currency, false));
         totals.add(new PdfView.Total("Subtotal", money(document.getSubtotal()) + " " + currency, false));
         if (document.getDiscountAmount().signum() > 0) {
-            totals.add(new PdfView.Total("Loyalty discount " + document.getDiscountPercent().stripTrailingZeros()
-                    .toPlainString() + "%", "-" + money(document.getDiscountAmount()) + " " + currency, false));
+            String percent = document.getDiscountPercent().stripTrailingZeros().toPlainString() + "%";
+            String label = document.getBonusPointsSpent() > 0
+                    ? "Bonus discount " + percent + " (" + document.getBonusPointsSpent() + " bonuses)"
+                    : "Discount " + percent;
+            totals.add(new PdfView.Total(label, "-" + money(document.getDiscountAmount()) + " " + currency, false));
         }
         if (document.getWarrantyAmount().signum() > 0) {
             totals.add(new PdfView.Total("Covered by warranty", money(document.getWarrantyAmount()) + " " + currency,
@@ -144,9 +148,15 @@ public class BillingPdfService {
         if (!invoice) {
             notes.add("Preliminary estimate. The final invoice is issued after the repair is completed.");
         }
-        if (document.getDiscountAmount().signum() > 0) {
-            notes.add("Loyalty discount applies to clients with " + properties.loyalty().minPreviousVisits()
-                    + " or more previous visits.");
+        if (invoice) {
+            notes.add("Bonus program: 1 " + document.getCurrency() + " paid = 1 bonus. " + properties.bonus().tiers()
+                    .stream()
+                    .map(tier -> tier.points() + " bonuses = " + tier.percent().stripTrailingZeros().toPlainString()
+                            + "%")
+                    .collect(Collectors.joining(", ")) + " discount on the next visit.");
+        }
+        if (invoice && document.getBonusPointsEarned() != null && document.getBonusPointsEarned() > 0) {
+            notes.add(document.getBonusPointsEarned() + " bonuses earned with this invoice.");
         }
         if (document.getLines().stream().anyMatch(line -> BillingService.ORDERED_BY_CLIENT.equals(line.getNote()))) {
             notes.add("Service works ordered by the client at reception are approved in advance.");

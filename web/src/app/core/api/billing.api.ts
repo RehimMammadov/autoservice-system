@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { SKIP_ERROR_NOTIFICATION } from '../http/http-context';
-import { BillingDocument, BillingReport, PaymentMethod } from './models';
+import { BillingDocument, BillingReport, BonusAccount, PaymentMethod } from './models';
 
 const quiet = () => ({ context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true) });
 
@@ -11,6 +11,18 @@ export type DocumentKind = 'estimates' | 'invoices';
 @Injectable({ providedIn: 'root' })
 export class BillingApi {
   private readonly http = inject(HttpClient);
+
+  bonuses(clientId: number): Observable<BonusAccount> {
+    return this.http.get<BonusAccount>(`/api/billing/bonuses/${clientId}`, quiet());
+  }
+
+  applyBonus(invoiceId: number, points: number): Observable<BillingDocument> {
+    return this.http.post<BillingDocument>(`/api/billing/invoices/${invoiceId}/bonus`, { points }, quiet());
+  }
+
+  removeBonus(invoiceId: number): Observable<BillingDocument> {
+    return this.http.delete<BillingDocument>(`/api/billing/invoices/${invoiceId}/bonus`, quiet());
+  }
 
   invoices(): Observable<BillingDocument[]> {
     return this.http.get<BillingDocument[]>('/api/billing/invoices');

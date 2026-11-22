@@ -415,6 +415,120 @@
           ]
         },
         {
+          "name": "Maintenance",
+          "item": [
+            {
+              "name": "Car Maintenance Plan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/77-SV-021/maintenance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "77-SV-021",
+                    "maintenance"
+                  ],
+                  "query": [
+                    {
+                      "key": "mileage",
+                      "value": "95000",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Last done, next due and status (DUE, DUE_SOON, OK, NO_DATA) of every maintenance work of the car, plus reminders sent. mileage = value typed at reception, the last recorded one when empty."
+              },
+              "response": []
+            },
+            {
+              "name": "Update Car Maintenance",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/77-SV-021/maintenance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "77-SV-021",
+                    "maintenance"
+                  ]
+                },
+                "description": "Oil change interval (5000, 7500 or 10000 km) and last done mileage of works done outside the service; mileage null removes the record.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"oilIntervalKm\": 7500,\n  \"records\": [\n    {\n      \"item\": \"BRAKE_FLUID\",\n      \"mileage\": 60000\n    },\n    {\n      \"item\": \"ANTIFREEZE\",\n      \"mileage\": null\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Service History PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/cars/77-SV-021/history/pdf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "cars",
+                    "77-SV-021",
+                    "history",
+                    "pdf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Run Maintenance Reminders",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/reception/maintenance/reminders/run",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "reception",
+                    "maintenance",
+                    "reminders",
+                    "run"
+                  ]
+                },
+                "description": "Runs the daily check now: one email per car with every due work (Mailpit), each work reminded once per status."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
           "name": "Clients",
           "item": [
             {
@@ -3086,6 +3200,99 @@
                     "pdf"
                   ]
                 }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Bonuses",
+          "item": [
+            {
+              "name": "Client Bonuses",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/bonuses/{{clientId}}",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "bonuses",
+                    "{{clientId}}"
+                  ]
+                },
+                "description": "Balance, earned and spent totals, discount levels (available for this balance) and the latest 50 operations: EARNED when an invoice is paid in full (1 AZN = 1 bonus), SPENT and RETURNED by the cashier."
+              },
+              "response": []
+            },
+            {
+              "name": "Apply Bonus Discount",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-User-Name",
+                    "value": "cashier"
+                  }
+                ],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices/{{invoiceId}}/bonus",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices",
+                    "{{invoiceId}}",
+                    "bonus"
+                  ]
+                },
+                "description": "Spends bonuses for a discount on an unpaid invoice before its first payment: 1000 = 5%, 2500 = 10%, 5000 = 15%. 422 when the balance is too low or the level does not exist, 409 when the invoice is paid, has payments or already has a bonus discount.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"points\": 1000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Remove Bonus Discount",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-User-Name",
+                    "value": "cashier"
+                  }
+                ],
+                "url": {
+                  "raw": "{{billingUrl}}/api/billing/invoices/{{invoiceId}}/bonus",
+                  "host": [
+                    "{{billingUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "billing",
+                    "invoices",
+                    "{{invoiceId}}",
+                    "bonus"
+                  ]
+                },
+                "description": "Removes the bonus discount before the first payment, the bonuses go back to the client balance."
               },
               "response": []
             }

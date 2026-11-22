@@ -46,6 +46,17 @@
             <div><dt>Cars</dt><dd>{{ counts().cars }}</dd></div>
             <div><dt>Visits</dt><dd>{{ counts().history }}</dd></div>
             <div>
+              <dt>Bonuses</dt>
+              <dd class="contact">
+                <mat-icon>redeem</mat-icon>
+                @if (bonusAccount(); as account) {
+                  {{ account.balance | number }}
+                } @else {
+                  <span class="muted">-</span>
+                }
+              </dd>
+            </div>
+            <div>
               <dt>Unpaid</dt>
               <dd [class.due]="totals().due > 0">{{ totals().due | currency: totals().currency : 'symbol-narrow' }}</dd>
             </div>
@@ -361,6 +372,65 @@
                       }
                     </table>
                   </div>
+                }
+              }
+            }
+
+            @case ('bonuses') {
+              @switch (bonuses().state) {
+                @case ('loading') {
+                  <div class="center small"><mat-spinner diameter="28" /></div>
+                }
+                @case ('error') {
+                  <p class="empty muted">Billing service is not available.</p>
+                }
+                @default {
+                  @if (bonusAccount(); as account) {
+                    <div class="notice-bar">
+                      <span>
+                        Balance <strong>{{ account.balance | number }}</strong> · earned {{ account.earnedTotal | number }} ·
+                        spent {{ account.spentTotal | number }}
+                      </span>
+                      <span class="muted">
+                        1 AZN paid = 1 bonus ·
+                        @for (tier of account.tiers; track tier.points; let last = $last) {
+                          {{ tier.points | number }} = -{{ tier.percent }}%{{ last ? '' : ',' }}
+                        }
+                      </span>
+                    </div>
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Operation</th>
+                            <th class="num">Bonuses</th>
+                            <th class="num">Balance</th>
+                            <th>Details</th>
+                            <th>By</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (item of account.transactions; track item.id) {
+                            <tr>
+                              <td>{{ item.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                              <td>
+                                <span [class]="'badge badge-' + bonusOperation[item.operation].tone">
+                                  {{ bonusOperation[item.operation].label }}
+                                </span>
+                              </td>
+                              <td class="num">{{ bonusOperation[item.operation].sign }}{{ item.points | number }}</td>
+                              <td class="num">{{ item.balanceAfter | number }}</td>
+                              <td>{{ item.note }}</td>
+                              <td>{{ item.createdBy }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="6" class="empty muted">No bonuses yet, they are earned when an invoice is paid</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
                 }
               }
             }

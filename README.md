@@ -144,16 +144,17 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 ### 💳 Billing & Reports
 | # | Feature |
 |---|---|
-| 15 | **Invoice** = labor + parts; **loyalty discount** (10% after 5 visits); **prepayment** for expensive parts; payment status |
-| 16 | **Warranty**: the same fault returning within 30 days is repaired for free |
-| 17 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
+| 15 | **Invoice** = labor + parts; **bonus discount**; **prepayment** for expensive parts; payment status |
+| 16 | **Bonuses**: 1 AZN paid = 1 bonus on the client balance when an invoice is paid in full (warranty work earns nothing). The cashier spends them for a discount on an unpaid invoice: 1000 = 5%, 2500 = 10%, 5000 = 15%; the rest stays on the balance, bonuses never expire. The discount can be removed before the first payment and the bonuses go back. Balance and history on the client page, earned bonuses in the invoice PDF and the payment email |
+| 17 | **Warranty**: the same fault returning within 30 days is repaired for free |
+| 18 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
 
 ### ✉️ Client Notifications
 | # | Feature |
 |---|---|
-| 18 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
-| 19 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
-| 20 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
+| 19 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
+| 20 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
+| 21 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
 
 ---
 
@@ -541,7 +542,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | 3 | 📝 Estimate sent; client **approves pads, rejects discs**, so the discs are released (compensation) | Approval page, RabbitMQ UI |
 | 4 | 📦 Pads reserved; **filter out of stock** → `WAITING_PARTS` + auto supplier request | Warehouse page, Kafka UI |
 | 5 | 🔧 Parts arrive → `IN_REPAIR` → `RepairCompleted` | Car details timeline |
-| 6 | 💳 Invoice: labor + parts − loyalty discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
+| 6 | 💳 Invoice: labor + parts − bonus discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
 | 7 | ☠️ A failing message lands in the **DLQ** | RabbitMQ Management UI |
 | 8 | 🛢 **Golf** comes for service: oil change with **Castrol EDGE 5W-30** + **Mahle** filter, spark plugs, alignment. Works are approved in advance, parts reserved, invoice says *"Ordered by client"* | Register arrival → Service, inspection page, invoice PDF |
 

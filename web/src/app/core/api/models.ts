@@ -482,11 +482,13 @@ export interface BillingDocument {
   number: string;
   visitId: number;
   status: DocumentStatus;
-  client: { name: string; phone: string; visits: number | null };
+  client: { id: number | null; name: string; phone: string; visits: number | null };
   car: { plateNumber: string; model: string };
   subtotal: number;
   discountPercent: number;
   discountAmount: number;
+  bonusPointsSpent: number;
+  bonusPointsEarned: number | null;
   warrantyAmount: number;
   total: number;
   prepaymentRequired: number;
@@ -497,6 +499,34 @@ export interface BillingDocument {
   currency: string;
   issuedAt: string;
   paidAt: string | null;
+}
+
+export type BonusOperation = 'EARNED' | 'SPENT' | 'RETURNED';
+
+export interface BonusTier {
+  points: number;
+  percent: number;
+  available: boolean;
+}
+
+export interface BonusTransaction {
+  id: number;
+  operation: BonusOperation;
+  points: number;
+  balanceAfter: number;
+  documentId: number | null;
+  note: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface BonusAccount {
+  clientId: number;
+  balance: number;
+  earnedTotal: number;
+  spentTotal: number;
+  tiers: BonusTier[];
+  transactions: BonusTransaction[];
 }
 
 export interface BillingReport {

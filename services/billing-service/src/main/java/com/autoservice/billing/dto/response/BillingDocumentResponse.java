@@ -25,6 +25,8 @@ public record BillingDocumentResponse(
         BigDecimal subtotal,
         BigDecimal discountPercent,
         BigDecimal discountAmount,
+        int bonusPointsSpent,
+        Integer bonusPointsEarned,
         BigDecimal warrantyAmount,
         BigDecimal total,
         BigDecimal prepaymentRequired,

@@ -102,15 +102,24 @@
                 <td>
                   <span class="row-text">
                     <strong>{{ row.document.total | currency: row.document.currency : 'symbol-narrow' }}</strong>
-                    @if (row.document.discountAmount > 0) {
-                      <small>-{{ row.document.discountPercent }}% loyalty</small>
+                    @if (row.document.bonusPointsSpent > 0) {
+                      <small>-{{ row.document.discountPercent }}% for {{ row.document.bonusPointsSpent | number }} bonuses</small>
+                    } @else if (row.document.discountAmount > 0) {
+                      <small>-{{ row.document.discountPercent }}% discount</small>
                     } @else if (row.document.warrantyAmount > 0) {
                       <small>warranty {{ row.document.warrantyAmount | currency: row.document.currency : 'symbol-narrow' }}</small>
                     }
                   </span>
                 </td>
                 @if (isInvoices()) {
-                  <td>{{ row.document.paidAmount | currency: row.document.currency : 'symbol-narrow' }}</td>
+                  <td>
+                    <span class="row-text">
+                      <span>{{ row.document.paidAmount | currency: row.document.currency : 'symbol-narrow' }}</span>
+                      @if (row.document.bonusPointsEarned) {
+                        <small class="earned">+{{ row.document.bonusPointsEarned | number }} bonuses</small>
+                      }
+                    </span>
+                  </td>
                   <td>
                     @if (row.document.amountDue > 0) {
                       <strong>{{ row.document.amountDue | currency: row.document.currency : 'symbol-narrow' }}</strong>
@@ -131,6 +140,18 @@
                 <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
                 <td class="actions">
                   <span class="row-actions">
+                    @if (row.bonus) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        [matTooltip]="row.document.bonusPointsSpent > 0 ? 'Bonus discount applied' : 'Use bonuses'"
+                        [class.bonus-on]="row.document.bonusPointsSpent > 0"
+                        (click)="bonuses(row.document)"
+                        [attr.aria-label]="'Bonuses for ' + row.document.number"
+                      >
+                        <mat-icon>redeem</mat-icon>
+                      </button>
+                    }
                     @if (row.payable) {
                       <button mat-stroked-button type="button" (click)="pay(row.document)">
                         <mat-icon>payments</mat-icon>
