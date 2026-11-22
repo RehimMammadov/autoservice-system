@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+.claude
+.mcp.json
+.env
+.env.*
+**/target
+**/node_modules
+**/.angular
+**/dist
+postman
+docker/postgres
+README.md
