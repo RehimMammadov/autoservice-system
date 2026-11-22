@@ -359,11 +359,11 @@ sequenceDiagram
 
 | Technology | Purpose |
 |---|---|
-| **Docker** | Multi-stage images (Maven → `eclipse-temurin:21-jre`, Angular → nginx) |
-| **Docker Compose** | Local run: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit, all services |
+| **Docker** | Multi-stage images: one `docker/service.Dockerfile` for every Java service (Maven → layered jar on `eclipse-temurin:21-jre-alpine`, non-root user, health check on `/actuator/health/readiness`), `web/Dockerfile` (Angular build → nginx that serves the app and proxies `/api` and `/ws` to the gateway) |
+| **Docker Compose** | Infrastructure by default: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit. Profile `app` adds the 6 services and the web app, started in order by health checks |
 | **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
 | **Helm** | Manifests packaged as the `autoservice` chart |
-| **GitHub Actions** | `ci.yml`: build + test; `cd.yml`: build images, push to GHCR, bump Helm tags |
+| **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
 | **GHCR** | Container registry |
 | **Argo CD** | GitOps: cluster state synced from `/helm` |
 
@@ -383,7 +383,7 @@ autoservice/
 │   ├── billing-service/
 │   └── notification-service/
 ├── web/                     # Angular
-├── docker/                  # postgres init script, etc.
+├── docker/                  # service.Dockerfile, postgres init script
 ├── docker-compose.yml
 ├── k8s/                     # plain Kubernetes manifests
 ├── helm/autoservice/        # Helm chart
@@ -625,6 +625,46 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Warehouse pages | Spare parts with stock level bar and status tabs, receive delivery / write off / order from a supplier (offers with price and delivery days); supplier orders with receive and cancel |
 | Billing pages | Invoices and estimates with status tabs and totals, payment and prepayment dialog (cash, card, transfer; recorded only), PDF opened in a new tab; reports with Chart.js: revenue per day and month, payment methods, frequent faults, bay utilization, most used parts |
 | Tests | `npm test` (Vitest): auth service, guards, interceptors |
+
+### Run everything in Docker
+
+```bash
+docker compose --profile app up -d --build
+```
+
+The first build takes a few minutes. Open http://localhost:4280 (the web app in nginx) or call the gateway on http://localhost:8080. Ports can be changed with `WEB_HOST_PORT` and `GATEWAY_HOST_PORT` in `.env`. `docker compose up -d` without the profile still starts only the infrastructure, for running the services from the IDE. Stop with `docker compose --profile app down`.
+
+| Image | Size |
+|---|---|
+| reception, parts, billing, diagnostics, notification | ~450–490 MB |
+| api-gateway | ~400 MB |
+| web (nginx) | ~95 MB |
+
+### Tests
+
+```bash
+mvn verify
+cd web && npm test
+```
+
+| Kind | What is checked |
+|---|---|
+| Unit (JUnit 5, Mockito) | Maintenance plan rules, bonus earning and spending, closing and removing part requests, client and staff notification texts, rate limit keys, parts needed for faults |
+| Integration (Testcontainers, PostgreSQL 16) | For every service with a database: all Flyway migrations apply on a real Postgres and match the JPA entities (`ddl-auto=validate`), seed data and repository queries, database constraints (one bonus credit per invoice, no negative balance, allowed oil intervals) |
+| Frontend (Vitest) | Auth, guards, interceptors, page helpers, bonus and maintenance helpers |
+
+The integration tests need Docker and are skipped without it. Docker Engine 29 accepts only newer API versions, so the build passes `api.version=1.44` to Testcontainers (`docker.api.version` in the parent POM).
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push to `main`, `develop`, `sprint/**`, `feature/**` and on pull requests:
+
+| Job | Steps |
+|---|---|
+| Backend tests | JDK 21, `mvn -B verify` (unit + Testcontainers), test reports uploaded on failure |
+| Frontend tests | Node 24, `npm ci`, `ng test`, production build |
+| Docker Compose config | `docker compose config` with and without the `app` profile |
+| Images | 7 images built with Buildx and the GitHub Actions cache; pushed to `ghcr.io/<owner>/autoservice-<name>` with the commit SHA, branch and `latest` tags only on pushes to `main` and `develop` |
 
 ### Commit convention
 
