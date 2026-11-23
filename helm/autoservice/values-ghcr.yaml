@@ -1,0 +1,7 @@
+image:
+  registry: ghcr.io/rehimmammadov
+  namePrefix: autoservice-
+  tag: develop
+  pullPolicy: Always
+  pullSecrets:
+    - name: ghcr-pull
