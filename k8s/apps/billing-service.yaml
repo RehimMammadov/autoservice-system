@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-service
+  labels:
+    app: billing-service
+spec:
+  selector:
+    app: billing-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-service
+  labels:
+    app: billing-service
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: billing-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: billing-service
+        app.kubernetes.io/part-of: autoservice
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - for target in postgres:5432 kafka:9092 rabbitmq:5672; do until nc -z -w 2 ${target%%:*} ${target##*:}; do echo "waiting for $target"; sleep 3; done; done
+          resources:
+            limits:
+              memory: 16Mi
+      containers:
+        - name: billing-service
+          image: autoservice/billing-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: autoservice-config
+            - secretRef:
+                name: autoservice-secrets
+          env:
+            - name: DB_NAME
+              value: billing_db
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 640Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
