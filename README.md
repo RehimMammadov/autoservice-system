@@ -361,7 +361,7 @@ sequenceDiagram
 |---|---|
 | **Docker** | Multi-stage images: one `docker/service.Dockerfile` for every Java service (Maven → layered jar on `eclipse-temurin:21-jre-alpine`, non-root user, health check on `/actuator/health/readiness`), `web/Dockerfile` (Angular build → nginx that serves the app and proxies `/api` and `/ws` to the gateway) |
 | **Docker Compose** | Infrastructure by default: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit. Profile `app` adds the 6 services and the web app, started in order by health checks |
-| **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
+| **Kubernetes (Minikube)** | Namespace `autoservice`; Deployments + Services for the 6 services and the web app (startup, readiness and liveness probes on actuator, init containers that wait for their dependencies, memory limits, zero-downtime rolling updates); StatefulSets + PVC for Postgres and Kafka; RabbitMQ, Redis, Mailpit; ConfigMap + Secret; HPA 1→2 for the gateway and reception; Ingress NGINX; Kustomize |
 | **Helm** | Manifests packaged as the `autoservice` chart |
 | **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
 | **GHCR** | Container registry |
@@ -385,7 +385,7 @@ autoservice/
 ├── web/                     # Angular
 ├── docker/                  # service.Dockerfile, postgres init script
 ├── docker-compose.yml
-├── k8s/                     # plain Kubernetes manifests
+├── k8s/                     # Kubernetes manifests (kubectl apply -k k8s)
 ├── helm/autoservice/        # Helm chart
 ├── argocd/                  # Argo CD Application
 ├── .github/workflows/       # CI/CD
@@ -654,6 +654,62 @@ cd web && npm test
 | Frontend (Vitest) | Auth, guards, interceptors, page helpers, bonus and maintenance helpers |
 
 The integration tests need Docker and are skipped without it. Docker Engine 29 accepts only newer API versions, so the build passes `api.version=1.44` to Testcontainers (`docker.api.version` in the parent POM).
+
+### Run in Kubernetes (Minikube)
+
+The manifests in `k8s/` run the whole system in one Minikube node with 5 GB of memory (about 4 GB used).
+
+```bash
+minikube start --driver=docker --cpus=4 --memory=5g
+minikube addons enable ingress
+minikube addons enable metrics-server
+```
+
+Build the images and load them into the cluster (Minikube uses containerd, the images are not pulled from a registry):
+
+```bash
+docker compose --profile app build
+for i in reception-service diagnostics-service parts-service billing-service notification-service api-gateway web; do minikube image load autoservice/$i:local; done
+```
+
+In Windows `cmd` the loop is `for %i in (reception-service diagnostics-service parts-service billing-service notification-service api-gateway web) do minikube image load autoservice/%i:local`.
+
+Create the secret from `.env` (it is never committed) and deploy:
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+kubectl -n autoservice create secret generic autoservice-secrets --from-env-file=.env
+kubectl apply -k k8s
+kubectl -n autoservice get pods -w
+```
+
+All pods are ready after about 2–3 minutes. Open the app through the Ingress:
+
+```bash
+minikube tunnel
+```
+
+Keep it running (on Windows in a terminal started as administrator) and open http://127.0.0.1. Without the tunnel: `kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8088:80` and http://localhost:8088.
+
+| What | Command |
+|---|---|
+| Mailpit | `kubectl -n autoservice port-forward svc/mailpit 8025:8025` → http://localhost:8025 |
+| RabbitMQ Management | `kubectl -n autoservice port-forward svc/rabbitmq 15672:15672` → http://localhost:15672 |
+| Resource usage | `kubectl -n autoservice top pods` |
+| Autoscaling | `kubectl -n autoservice get hpa` (gateway and reception scale to 2 pods above 70% CPU) |
+| New image version | `minikube image load autoservice/<name>:local`, then `kubectl -n autoservice rollout restart deploy/<name>` |
+| Stop / start | `minikube stop` / `minikube start` (data in the PVCs stays) |
+| Remove everything | `kubectl delete namespace autoservice` |
+
+| Resource | Kind | Memory limit |
+|---|---|---|
+| reception, diagnostics, parts, billing, notification, api-gateway | Deployment, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=55` | 640 Mi each |
+| postgres (5 databases created on first start) | StatefulSet + 2 Gi PVC | 384 Mi |
+| kafka (KRaft, topics created by the `kafka-topics` Job) | StatefulSet + 1 Gi PVC | 768 Mi |
+| rabbitmq | Deployment | 512 Mi |
+| redis | Deployment | 128 Mi |
+| mailpit | Deployment | 128 Mi |
+| web (nginx, proxies `/api` and `/ws` to the gateway) | Deployment | 96 Mi |
 
 ### CI
 
