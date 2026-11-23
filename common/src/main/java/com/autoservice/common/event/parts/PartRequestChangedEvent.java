@@ -16,13 +16,15 @@ public record PartRequestChangedEvent(
         int quantity,
         String plateNumber,
         String requestedBy,
-        String reason
+        String reason,
+        Long openSupplierOrderId,
+        boolean closedByInspection
 ) implements DomainEvent {
 
     public static PartRequestChangedEvent of(String correlationId, Long visitId, Long requestId, String status,
                                              String partName, int quantity, String plateNumber, String requestedBy,
-                                             String reason) {
+                                             String reason, Long openSupplierOrderId, boolean closedByInspection) {
         return new PartRequestChangedEvent(UUID.randomUUID(), correlationId, Instant.now(), visitId, requestId,
-                status, partName, quantity, plateNumber, requestedBy, reason);
+                status, partName, quantity, plateNumber, requestedBy, reason, openSupplierOrderId, closedByInspection);
     }
 }

@@ -1,6 +1,7 @@
 package com.autoservice.reception.entity;
 
 import com.autoservice.common.model.FuelType;
+import com.autoservice.reception.model.MaintenanceItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -58,6 +59,9 @@ public class Car {
 
     @Column(name = "engine_power")
     private Integer enginePower;
+
+    @Column(name = "oil_interval_km", nullable = false)
+    private Integer oilIntervalKm = MaintenanceItem.DEFAULT_OIL_INTERVAL;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "owner_id", nullable = false)

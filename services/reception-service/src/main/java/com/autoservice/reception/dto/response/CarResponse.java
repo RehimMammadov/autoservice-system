@@ -15,6 +15,7 @@ public record CarResponse(
         FuelType fuelType,
         BigDecimal engineVolume,
         Integer enginePower,
+        Integer oilIntervalKm,
         Long ownerId,
         String ownerName
 ) {

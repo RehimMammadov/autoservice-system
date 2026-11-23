@@ -15,6 +15,9 @@ import com.autoservice.reception.entity.Car;
 import com.autoservice.reception.entity.Client;
 import com.autoservice.reception.entity.Visit;
 import com.autoservice.reception.entity.VisitWork;
+import com.autoservice.reception.config.MaintenanceProperties;
+import com.autoservice.reception.maintenance.MaintenanceReminderService;
+import com.autoservice.reception.maintenance.MaintenanceService;
 import com.autoservice.reception.exception.ConflictException;
 import com.autoservice.reception.exception.NotFoundException;
 import com.autoservice.reception.mapper.CarMapper;
@@ -59,12 +62,16 @@ public class VisitService {
     private final ServiceWorkService serviceWorkService;
     private final CarRepository carRepository;
     private final ClientMapper clientMapper;
+    private final MaintenanceService maintenanceService;
+    private final MaintenanceReminderService reminderService;
+    private final MaintenanceProperties maintenanceProperties;
 
     @Transactional
     public VisitResponse registerArrival(CreateVisitRequest request) {
         List<VisitWork> works = serviceWorkService.resolve(request);
         Client client = clientService.findOrCreate(request.client());
         Car car = carService.registerOrUpdate(request.car(), client);
+        maintenanceService.saveRecords(car, request.car().lastDoneOrEmpty());
 
         if (visitRepository.existsByCarIdAndStatusNotIn(car.getId(), VisitStatus.CLOSED)) {
             throw new ConflictException("Car " + car.getPlateNumber() + " is already in service");
@@ -149,6 +156,9 @@ public class VisitService {
                 correlationId(), visit.getId(), visit.getCar().getPlateNumber(), bayId));
 
         bayAssignmentService.releaseBay(visit);
+        if (maintenanceProperties.remindOnRelease()) {
+            reminderService.remind(visit.getCar());
+        }
         return visitMapper.toResponse(visit);
     }
 

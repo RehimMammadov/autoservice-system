@@ -5,6 +5,7 @@ import com.autoservice.common.event.billing.InvoiceStatusChangedEvent;
 import com.autoservice.common.event.car.CarArrivedEvent;
 import com.autoservice.common.event.car.CarAssignedToBayEvent;
 import com.autoservice.common.event.car.CarReleasedEvent;
+import com.autoservice.common.event.car.MaintenanceDueEvent;
 import com.autoservice.common.event.car.VisitCancelledEvent;
 import com.autoservice.common.event.parts.PartsArrivedEvent;
 import com.autoservice.common.event.parts.PartsUnavailableEvent;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 public class NotificationComposer {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final NotificationProperties properties;
 
@@ -75,7 +78,8 @@ public class NotificationComposer {
                             "You can pick it up at " + properties.companyName() + ", "
                                     + properties.companyAddress() + ".",
                             "The invoice will be sent to you shortly."));
-            case InvoiceStatusChangedEvent invoice -> invoice(invoice, car);
+            case InvoiceStatusChangedEvent invoice -> invoice.discountChanged() && !"PAID".equals(invoice.status())
+                    ? null : invoice(invoice, car);
             case CarReleasedEvent ignored -> new Message(NotificationType.CAR_RELEASED,
                     "Thank you for visiting " + properties.companyName(),
                     List.of("Your " + car + " was handed over to you.",
@@ -83,6 +87,7 @@ public class NotificationComposer {
             case VisitCancelledEvent cancelled -> new Message(NotificationType.VISIT_CANCELLED,
                     "Visit for " + car + " is cancelled",
                     List.of("Your visit #" + cancelled.visitId() + " was cancelled: " + cancelled.reason() + "."));
+            case MaintenanceDueEvent due -> maintenance(due, car);
             default -> null;
         });
     }
@@ -101,6 +106,41 @@ public class NotificationComposer {
         }
         lines.add("We will let you know when the car takes a service bay.");
         return new Message(NotificationType.CAR_ARRIVED, "We received your " + contact.vehicle(), lines);
+    }
+
+    private Message maintenance(MaintenanceDueEvent event, String car) {
+        if (event.itemsOrEmpty().isEmpty()) {
+            return null;
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("According to the service history of your " + car + " (" + km(event.mileage())
+                + "), these maintenance works are due:");
+        event.itemsOrEmpty().forEach(item -> lines.add("• " + item.title() + ": " + dueText(item)));
+        lines.add("We can do them in one visit. Please call us at " + properties.companyPhone()
+                + " to book a time.");
+        boolean overdue = event.itemsOrEmpty().stream().anyMatch(MaintenanceDueEvent.DueItem::overdue);
+        return new Message(NotificationType.MAINTENANCE_DUE,
+                (overdue ? "Maintenance is due for " : "Maintenance soon for ") + car, lines);
+    }
+
+    private String dueText(MaintenanceDueEvent.DueItem item) {
+        if (item.overdue()) {
+            return "due now" + (item.reason() == null || item.reason().isBlank() ? "" : " (" + item.reason() + ")");
+        }
+        List<String> next = new ArrayList<>();
+        if (item.nextMileage() != null) {
+            next.add("at " + km(item.nextMileage()));
+        }
+        if (item.nextDate() != null) {
+            next.add("by " + DATE.format(item.nextDate()));
+        }
+        String when = next.isEmpty() ? "" : ", planned " + String.join(" or ", next);
+        String reason = item.reason() == null || item.reason().isBlank() ? "" : " (" + item.reason() + ")";
+        return "due soon" + when + reason;
+    }
+
+    private String km(Integer value) {
+        return value == null ? "-" : String.format(Locale.ROOT, "%,d km", value).replace(',', ' ');
     }
 
     private Message decided(EstimateApprovedEvent event, String car) {
@@ -125,9 +165,7 @@ public class NotificationComposer {
         String currency = event.currency() == null ? "" : " " + event.currency();
         return switch (event.status()) {
             case "PAID" -> new Message(NotificationType.INVOICE_PAID, "Invoice " + event.invoiceNumber() + " is paid",
-                    List.of("Invoice " + event.invoiceNumber() + " for " + car + " is paid in full: "
-                                    + money(event.total()) + currency + ".",
-                            "Thank you!"));
+                    paidLines(event, car, currency));
             case "PARTIALLY_PAID" -> new Message(NotificationType.PAYMENT_RECEIVED,
                     "Payment received for " + event.invoiceNumber(),
                     List.of("We received your payment for invoice " + event.invoiceNumber() + ".",
@@ -137,6 +175,19 @@ public class NotificationComposer {
                             "Amount due: " + money(event.amountDue()) + currency + ".",
                             "You can pay by cash, card or bank transfer."));
         };
+    }
+
+    private List<String> paidLines(InvoiceStatusChangedEvent event, String car, String currency) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Invoice " + event.invoiceNumber() + " for " + car + " is paid in full: " + money(event.total())
+                + currency + ".");
+        if (event.bonusEarned() != null && event.bonusEarned() > 0) {
+            lines.add("You earned " + event.bonusEarned() + " bonuses"
+                    + (event.bonusBalance() == null ? "." : ", your balance is " + event.bonusBalance() + " bonuses.")
+                    + " Use them for a discount on your next visit.");
+        }
+        lines.add("Thank you!");
+        return lines;
     }
 
     private String names(List<PricedPartLine> parts) {

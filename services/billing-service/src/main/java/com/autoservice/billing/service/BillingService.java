@@ -49,6 +49,7 @@ public class BillingService {
     private final ProcessedCommandRepository processedCommandRepository;
     private final BillingProperties properties;
     private final BillingMapper billingMapper;
+    private final BonusService bonusService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -81,6 +82,7 @@ public class BillingService {
         }
         documentRepository.save(document);
         if (kind == DocumentKind.INVOICE) {
+            settleBonuses(document);
             publishInvoiceStatus(document);
         }
         log.info("{} {} for visit {} ({}): subtotal {}, discount {}% = {}, warranty covers {}, total {} {}{}", kind,
@@ -120,14 +122,95 @@ public class BillingService {
         log.info("Payment {} {} by {} for invoice {} (visit {}): paid {}, due {}, {}", amount, invoice.getCurrency(),
                 request.method(), invoice.getNumber(), invoice.getVisitId(), invoice.getPaidAmount(),
                 invoice.getAmountDue(), invoice.getStatus());
+        settleBonuses(invoice);
         publishInvoiceStatus(invoice);
         return response(invoice);
     }
 
+    @Transactional
+    public BillingDocumentResponse applyBonus(Long invoiceId, int points, String username) {
+        BillingDocument invoice = invoiceForBonus(invoiceId);
+        if (invoice.getBonusPointsSpent() > 0) {
+            throw new ConflictException("Invoice " + invoice.getNumber() + " already has a bonus discount of "
+                    + invoice.getBonusPointsSpent() + " bonuses, remove it first");
+        }
+        if (invoice.getSubtotal().signum() <= 0) {
+            throw new BusinessRuleException("Invoice " + invoice.getNumber() + " has nothing to discount");
+        }
+        BillingProperties.Tier tier = bonusService.tier(points);
+        int balance = bonusService.spend(invoice, tier.points(), username);
+        invoice.setBonusPointsSpent(tier.points());
+        invoice.setDiscountPercent(money(tier.percent()));
+        reprice(invoice);
+        log.info("Bonus discount {}% for {} bonuses applied to invoice {} by {}: total {}, due {}, balance {}",
+                tier.percent(), tier.points(), invoice.getNumber(), username, invoice.getTotal(),
+                invoice.getAmountDue(), balance);
+        settleBonuses(invoice);
+        publishInvoiceStatus(invoice, true);
+        return response(invoice);
+    }
+
+    @Transactional
+    public BillingDocumentResponse removeBonus(Long invoiceId, String username) {
+        BillingDocument invoice = invoiceForBonus(invoiceId);
+        int points = invoice.getBonusPointsSpent();
+        if (points == 0) {
+            throw new ConflictException("Invoice " + invoice.getNumber() + " has no bonus discount");
+        }
+        int balance = bonusService.giveBack(invoice, points, username);
+        invoice.setBonusPointsSpent(0);
+        invoice.setDiscountPercent(money(BigDecimal.ZERO));
+        reprice(invoice);
+        log.info("Bonus discount removed from invoice {} by {}: {} bonuses returned, total {}, balance {}",
+                invoice.getNumber(), username, points, invoice.getTotal(), balance);
+        publishInvoiceStatus(invoice, true);
+        return response(invoice);
+    }
+
+    private BillingDocument invoiceForBonus(Long invoiceId) {
+        BillingDocument invoice = documentRepository.findForUpdateById(invoiceId)
+                .filter(document -> document.getKind() == DocumentKind.INVOICE)
+                .orElseThrow(() -> new NotFoundException("Invoice " + invoiceId + " not found"));
+        if (invoice.getStatus() == DocumentStatus.PAID) {
+            throw new ConflictException("Invoice " + invoice.getNumber() + " is already paid");
+        }
+        if (invoice.getClientId() == null) {
+            throw new BusinessRuleException("Invoice " + invoice.getNumber() + " has no client, bonuses cannot be used");
+        }
+        if (!payments(invoice).isEmpty()) {
+            throw new ConflictException("Invoice " + invoice.getNumber()
+                    + " already has payments, bonuses can be changed only before the first payment");
+        }
+        return invoice;
+    }
+
+    private void reprice(BillingDocument invoice) {
+        BigDecimal subtotal = invoice.getSubtotal();
+        BigDecimal discount = money(subtotal.multiply(invoice.getDiscountPercent())
+                .divide(HUNDRED, 2, RoundingMode.HALF_UP));
+        invoice.setDiscountAmount(discount);
+        invoice.setTotal(subtotal.subtract(discount));
+        BigDecimal prepaid = invoice.getPrepaidAmount();
+        invoice.setPaidAmount(prepaid.min(invoice.getTotal()));
+        invoice.setRefundDue(prepaid.subtract(invoice.getTotal()).max(BigDecimal.ZERO));
+        refreshInvoiceStatus(invoice);
+    }
+
+    private void settleBonuses(BillingDocument invoice) {
+        if (invoice.getStatus() == DocumentStatus.PAID && invoice.getBonusPointsEarned() == null) {
+            invoice.setBonusPointsEarned(bonusService.earn(invoice));
+        }
+    }
+
     private void publishInvoiceStatus(BillingDocument invoice) {
+        publishInvoiceStatus(invoice, false);
+    }
+
+    private void publishInvoiceStatus(BillingDocument invoice, boolean discountChanged) {
         eventPublisher.publishEvent(InvoiceStatusChangedEvent.of(MDC.get(MessageHeaders.MDC_CORRELATION_ID),
                 invoice.getVisitId(), invoice.getNumber(), invoice.getStatus().name(), invoice.getTotal(),
-                invoice.getAmountDue(), invoice.getCurrency()));
+                invoice.getAmountDue(), invoice.getCurrency(), invoice.getBonusPointsEarned(),
+                bonusService.balance(invoice.getClientId()), discountChanged));
     }
 
     @Transactional(readOnly = true)
@@ -278,7 +361,8 @@ public class BillingService {
         }
 
         BigDecimal subtotal = money(laborTotal.add(partsTotal));
-        BigDecimal discountPercent = loyaltyDiscount(customer);
+        BigDecimal discountPercent = kind == DocumentKind.INVOICE && document.getBonusPointsSpent() > 0
+                ? document.getDiscountPercent() : money(BigDecimal.ZERO);
         BigDecimal discount = money(subtotal.multiply(discountPercent).divide(HUNDRED, 2, RoundingMode.HALF_UP));
         document.getLines().clear();
         document.getLines().addAll(lines);
@@ -295,16 +379,6 @@ public class BillingService {
         document.setRefundDue(money(BigDecimal.ZERO));
         document.setPaidAmount(money(BigDecimal.ZERO));
         document.setPaidAt(null);
-    }
-
-    private BigDecimal loyaltyDiscount(BillingDocumentCommand.Customer customer) {
-        BillingProperties.Loyalty loyalty = properties.loyalty();
-        if (customer.visitCount() == null || customer.visitCount() - 1 < loyalty.minPreviousVisits()) {
-            return money(BigDecimal.ZERO);
-        }
-        log.info("Client {} has {} previous visit(s): loyalty discount {}%", customer.name(),
-                customer.visitCount() - 1, loyalty.discountPercent());
-        return money(loyalty.discountPercent());
     }
 
     private BigDecimal prepayment(BigDecimal partsTotal) {

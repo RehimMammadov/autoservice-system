@@ -1,5 +1,38 @@
 name: autoservice
 
+x-database: &database
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+x-kafka: &kafka
+  KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+
+x-rabbitmq: &rabbitmq
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
+x-redis: &redis
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+x-app-service: &app-service
+  profiles: [app]
+  restart: unless-stopped
+  depends_on: &infrastructure
+    postgres-init:
+      condition: service_completed_successfully
+    kafka-init:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
 services:
 
   postgres:
@@ -143,6 +176,130 @@ services:
       MP_MAX_MESSAGES: 5000
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  reception-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: reception-service
+    image: ${IMAGE_PREFIX:-autoservice}/reception-service:${IMAGE_TAG:-local}
+    container_name: autoservice-reception
+    environment:
+      <<: [*database, *kafka, *redis]
+      DB_NAME: reception_db
+
+  diagnostics-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: diagnostics-service
+    image: ${IMAGE_PREFIX:-autoservice}/diagnostics-service:${IMAGE_TAG:-local}
+    container_name: autoservice-diagnostics
+    environment:
+      <<: [*database, *kafka, *rabbitmq]
+      DB_NAME: diagnostics_db
+
+  parts-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: parts-service
+    image: ${IMAGE_PREFIX:-autoservice}/parts-service:${IMAGE_TAG:-local}
+    container_name: autoservice-parts
+    environment:
+      <<: [*database, *kafka, *rabbitmq, *redis]
+      DB_NAME: parts_db
+
+  billing-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: billing-service
+    image: ${IMAGE_PREFIX:-autoservice}/billing-service:${IMAGE_TAG:-local}
+    container_name: autoservice-billing
+    environment:
+      <<: [*database, *kafka, *rabbitmq]
+      DB_NAME: billing_db
+
+  notification-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: notification-service
+    image: ${IMAGE_PREFIX:-autoservice}/notification-service:${IMAGE_TAG:-local}
+    container_name: autoservice-notification
+    environment:
+      <<: [*database, *kafka]
+      DB_NAME: notification_db
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    depends_on:
+      <<: *infrastructure
+      mailpit:
+        condition: service_started
+
+  api-gateway:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: api-gateway
+    image: ${IMAGE_PREFIX:-autoservice}/api-gateway:${IMAGE_TAG:-local}
+    container_name: autoservice-gateway
+    environment:
+      <<: *redis
+      RECEPTION_URL: http://reception-service:8080
+      DIAGNOSTICS_URL: http://diagnostics-service:8080
+      PARTS_URL: http://parts-service:8080
+      BILLING_URL: http://billing-service:8080
+      NOTIFICATION_URL: http://notification-service:8080
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_HOST_PORT:-4280}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD}
+      GATEWAY_MECHANIC_PASSWORD: ${GATEWAY_MECHANIC_PASSWORD}
+      GATEWAY_WAREHOUSE_PASSWORD: ${GATEWAY_WAREHOUSE_PASSWORD}
+      GATEWAY_CASHIER_PASSWORD: ${GATEWAY_CASHIER_PASSWORD}
+    ports:
+      - "${GATEWAY_HOST_PORT:-8080}:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      reception-service:
+        condition: service_healthy
+      diagnostics-service:
+        condition: service_healthy
+      parts-service:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+
+  web:
+    profiles: [app]
+    restart: unless-stopped
+    build:
+      context: web
+    image: ${IMAGE_PREFIX:-autoservice}/web:${IMAGE_TAG:-local}
+    container_name: autoservice-web
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "${WEB_HOST_PORT:-4280}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
 
 volumes:
   postgres-data:

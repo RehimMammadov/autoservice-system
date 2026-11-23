@@ -16,5 +16,6 @@ public interface CarMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "owner", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "oilIntervalKm", ignore = true)
     Car toEntity(CarRequest request);
 }

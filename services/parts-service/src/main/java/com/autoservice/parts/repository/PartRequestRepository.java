@@ -23,6 +23,9 @@ public interface PartRequestRepository extends JpaRepository<PartRequest, Long> 
 
     List<PartRequest> findBySupplierOrderIdAndStatus(Long supplierOrderId, PartRequestStatus status);
 
+    @EntityGraph(attributePaths = {"supplierOrder"})
+    List<PartRequest> findByVisitIdAndStatusIn(Long visitId, Collection<PartRequestStatus> statuses);
+
     List<PartRequest> findByVisitIdAndPartNumberAndStatusIn(Long visitId, String partNumber,
                                                             Collection<PartRequestStatus> statuses);
 

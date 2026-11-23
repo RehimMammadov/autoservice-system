@@ -144,16 +144,17 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 ### 💳 Billing & Reports
 | # | Feature |
 |---|---|
-| 15 | **Invoice** = labor + parts; **loyalty discount** (10% after 5 visits); **prepayment** for expensive parts; payment status |
-| 16 | **Warranty**: the same fault returning within 30 days is repaired for free |
-| 17 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
+| 15 | **Invoice** = labor + parts; **bonus discount**; **prepayment** for expensive parts; payment status |
+| 16 | **Bonuses**: 1 AZN paid = 1 bonus on the client balance when an invoice is paid in full (warranty work earns nothing). The cashier spends them for a discount on an unpaid invoice: 1000 = 5%, 2500 = 10%, 5000 = 15%; the rest stays on the balance, bonuses never expire. The discount can be removed before the first payment and the bonuses go back. Balance and history on the client page, earned bonuses in the invoice PDF and the payment email |
+| 17 | **Warranty**: the same fault returning within 30 days is repaired for free |
+| 18 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
 
 ### ✉️ Client Notifications
 | # | Feature |
 |---|---|
-| 18 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
-| 19 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
-| 20 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
+| 19 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
+| 20 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
+| 21 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
 
 ---
 
@@ -172,7 +173,7 @@ The bell in the header shows the unread count, refreshes every 10 seconds, pops 
 
 ```mermaid
 flowchart TB
-    UI["🖥 admin-ui<br/>Angular · :4200"]
+    UI["🖥 web<br/>Angular · :4200"]
     GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT + rate limit · :8080"]
 
     subgraph Services
@@ -232,7 +233,7 @@ flowchart TB
 | **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
 | **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history; in-app staff notifications by role | `notification_db` |
 | **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
-| **admin-ui** | 4200 | – | Admin panel | – |
+| **web** | 4200 | – | Admin panel | – |
 
 ---
 
@@ -262,6 +263,7 @@ flowchart TB
 | `parts.reserve.queue` | diagnostics → parts | Hold parts of every fault when the inspection is completed |
 | `parts.release.queue` | diagnostics → parts | Return rejected parts to stock (saga compensation) |
 | `parts.consume.queue` | diagnostics → parts | Write off used parts when the repair is completed |
+| `parts.requests.close.queue` | diagnostics → parts | Inspection completed: open part requests whose part is in no fault are rejected, the warehouse is told to cancel open supplier orders |
 | `billing.estimate.queue` | diagnostics → billing | Preliminary estimate once part prices are known after the diagnosis |
 | `billing.invoice.queue` | diagnostics → billing | Final invoice for approved works and used parts after the repair |
 | `supplier.order.queue` | parts → internal worker | Auto-reorder when available stock drops below the minimum or a repair waits for a part: cheapest supplier for restocking, fastest one when a car is waiting |
@@ -357,11 +359,11 @@ sequenceDiagram
 
 | Technology | Purpose |
 |---|---|
-| **Docker** | Multi-stage images (Maven → `eclipse-temurin:21-jre`, Angular → nginx) |
-| **Docker Compose** | Local run: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit, all services |
-| **Kubernetes (Minikube)** | Deployments (2 replicas), Services, HPA, StatefulSets + PVC, ConfigMaps, Secrets, Ingress NGINX |
+| **Docker** | Multi-stage images: one `docker/service.Dockerfile` for every Java service (Maven → layered jar on `eclipse-temurin:21-jre-alpine`, non-root user, health check on `/actuator/health/readiness`), `web/Dockerfile` (Angular build → nginx that serves the app and proxies `/api` and `/ws` to the gateway) |
+| **Docker Compose** | Infrastructure by default: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit. Profile `app` adds the 6 services and the web app, started in order by health checks |
+| **Kubernetes (Minikube)** | Namespace `autoservice`; Deployments + Services for the 6 services and the web app (startup, readiness and liveness probes on actuator, init containers that wait for their dependencies, memory limits, zero-downtime rolling updates); StatefulSets + PVC for Postgres and Kafka; RabbitMQ, Redis, Mailpit; ConfigMap + Secret; HPA 1→2 for the gateway and reception; Ingress NGINX; Kustomize |
 | **Helm** | Manifests packaged as the `autoservice` chart |
-| **GitHub Actions** | `ci.yml`: build + test; `cd.yml`: build images, push to GHCR, bump Helm tags |
+| **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
 | **GHCR** | Container registry |
 | **Argo CD** | GitOps: cluster state synced from `/helm` |
 
@@ -380,10 +382,10 @@ autoservice/
 │   ├── parts-service/
 │   ├── billing-service/
 │   └── notification-service/
-├── admin-ui/                # Angular
-├── docker/                  # postgres init script, etc.
+├── web/                     # Angular
+├── docker/                  # service.Dockerfile, postgres init script
 ├── docker-compose.yml
-├── k8s/                     # plain Kubernetes manifests
+├── k8s/                     # Kubernetes manifests (kubectl apply -k k8s)
 ├── helm/autoservice/        # Helm chart
 ├── argocd/                  # Argo CD Application
 ├── .github/workflows/       # CI/CD
@@ -540,7 +542,7 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | 3 | 📝 Estimate sent; client **approves pads, rejects discs**, so the discs are released (compensation) | Approval page, RabbitMQ UI |
 | 4 | 📦 Pads reserved; **filter out of stock** → `WAITING_PARTS` + auto supplier request | Warehouse page, Kafka UI |
 | 5 | 🔧 Parts arrive → `IN_REPAIR` → `RepairCompleted` | Car details timeline |
-| 6 | 💳 Invoice: labor + parts − loyalty discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
+| 6 | 💳 Invoice: labor + parts − bonus discount → paid → `CarReleased`. The bay is free and the **next car from the queue takes it automatically** | Invoices page, dashboard |
 | 7 | ☠️ A failing message lands in the **DLQ** | RabbitMQ Management UI |
 | 8 | 🛢 **Golf** comes for service: oil change with **Castrol EDGE 5W-30** + **Mahle** filter, spark plugs, alignment. Works are approved in advance, parts reserved, invoice says *"Ordered by client"* | Register arrival → Service, inspection page, invoice PDF |
 
@@ -600,10 +602,10 @@ mvn -pl services/api-gateway spring-boot:run
 | notification-service | http://localhost:8085/swagger-ui.html | http://localhost:8085/actuator/health |
 | api-gateway | http://localhost:8080/swagger-ui.html | http://localhost:8080/actuator/health |
 
-### Run admin-ui
+### Run web
 
 ```bash
-cd admin-ui
+cd web
 npm ci
 npm start
 ```
@@ -623,6 +625,102 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Warehouse pages | Spare parts with stock level bar and status tabs, receive delivery / write off / order from a supplier (offers with price and delivery days); supplier orders with receive and cancel |
 | Billing pages | Invoices and estimates with status tabs and totals, payment and prepayment dialog (cash, card, transfer; recorded only), PDF opened in a new tab; reports with Chart.js: revenue per day and month, payment methods, frequent faults, bay utilization, most used parts |
 | Tests | `npm test` (Vitest): auth service, guards, interceptors |
+
+### Run everything in Docker
+
+```bash
+docker compose --profile app up -d --build
+```
+
+The first build takes a few minutes. Open http://localhost:4280 (the web app in nginx) or call the gateway on http://localhost:8080. Ports can be changed with `WEB_HOST_PORT` and `GATEWAY_HOST_PORT` in `.env`. `docker compose up -d` without the profile still starts only the infrastructure, for running the services from the IDE. Stop with `docker compose --profile app down`.
+
+| Image | Size |
+|---|---|
+| reception, parts, billing, diagnostics, notification | ~450–490 MB |
+| api-gateway | ~400 MB |
+| web (nginx) | ~95 MB |
+
+### Tests
+
+```bash
+mvn verify
+cd web && npm test
+```
+
+| Kind | What is checked |
+|---|---|
+| Unit (JUnit 5, Mockito) | Maintenance plan rules, bonus earning and spending, closing and removing part requests, client and staff notification texts, rate limit keys, parts needed for faults |
+| Integration (Testcontainers, PostgreSQL 16) | For every service with a database: all Flyway migrations apply on a real Postgres and match the JPA entities (`ddl-auto=validate`), seed data and repository queries, database constraints (one bonus credit per invoice, no negative balance, allowed oil intervals) |
+| Frontend (Vitest) | Auth, guards, interceptors, page helpers, bonus and maintenance helpers |
+
+The integration tests need Docker and are skipped without it. Docker Engine 29 accepts only newer API versions, so the build passes `api.version=1.44` to Testcontainers (`docker.api.version` in the parent POM).
+
+### Run in Kubernetes (Minikube)
+
+The manifests in `k8s/` run the whole system in one Minikube node with 5 GB of memory (about 4 GB used).
+
+```bash
+minikube start --driver=docker --cpus=4 --memory=5g
+minikube addons enable ingress
+minikube addons enable metrics-server
+```
+
+Build the images and load them into the cluster (Minikube uses containerd, the images are not pulled from a registry):
+
+```bash
+docker compose --profile app build
+for i in reception-service diagnostics-service parts-service billing-service notification-service api-gateway web; do minikube image load autoservice/$i:local; done
+```
+
+In Windows `cmd` the loop is `for %i in (reception-service diagnostics-service parts-service billing-service notification-service api-gateway web) do minikube image load autoservice/%i:local`.
+
+Create the secret from `.env` (it is never committed) and deploy:
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+kubectl -n autoservice create secret generic autoservice-secrets --from-env-file=.env
+kubectl apply -k k8s
+kubectl -n autoservice get pods -w
+```
+
+All pods are ready after about 2–3 minutes. Open the app through the Ingress:
+
+```bash
+minikube tunnel
+```
+
+Keep it running (on Windows in a terminal started as administrator) and open http://127.0.0.1. Without the tunnel: `kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8088:80` and http://localhost:8088.
+
+| What | Command |
+|---|---|
+| Mailpit | `kubectl -n autoservice port-forward svc/mailpit 8025:8025` → http://localhost:8025 |
+| RabbitMQ Management | `kubectl -n autoservice port-forward svc/rabbitmq 15672:15672` → http://localhost:15672 |
+| Resource usage | `kubectl -n autoservice top pods` |
+| Autoscaling | `kubectl -n autoservice get hpa` (gateway and reception scale to 2 pods above 70% CPU) |
+| New image version | `minikube image load autoservice/<name>:local`, then `kubectl -n autoservice rollout restart deploy/<name>` |
+| Stop / start | `minikube stop` / `minikube start` (data in the PVCs stays) |
+| Remove everything | `kubectl delete namespace autoservice` |
+
+| Resource | Kind | Memory limit |
+|---|---|---|
+| reception, diagnostics, parts, billing, notification, api-gateway | Deployment, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=55` | 640 Mi each |
+| postgres (5 databases created on first start) | StatefulSet + 2 Gi PVC | 384 Mi |
+| kafka (KRaft, topics created by the `kafka-topics` Job) | StatefulSet + 1 Gi PVC | 768 Mi |
+| rabbitmq | Deployment | 512 Mi |
+| redis | Deployment | 128 Mi |
+| mailpit | Deployment | 128 Mi |
+| web (nginx, proxies `/api` and `/ws` to the gateway) | Deployment | 96 Mi |
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push to `main`, `develop`, `sprint/**`, `feature/**` and on pull requests:
+
+| Job | Steps |
+|---|---|
+| Backend tests | JDK 21, `mvn -B verify` (unit + Testcontainers), test reports uploaded on failure |
+| Frontend tests | Node 24, `npm ci`, `ng test`, production build |
+| Docker Compose config | `docker compose config` with and without the `app` profile |
+| Images | 7 images built with Buildx and the GitHub Actions cache; pushed to `ghcr.io/<owner>/autoservice-<name>` with the commit SHA, branch and `latest` tags only on pushes to `main` and `develop` |
 
 ### Commit convention
 

@@ -3,6 +3,7 @@ package com.autoservice.notification.service;
 import com.autoservice.common.event.DomainEvent;
 import com.autoservice.common.event.car.CarArrivedEvent;
 import com.autoservice.common.event.car.CarAssignedToBayEvent;
+import com.autoservice.common.event.car.MaintenanceDueEvent;
 import com.autoservice.notification.dto.NotificationResponse;
 import com.autoservice.notification.entity.Notification;
 import com.autoservice.notification.entity.VisitContact;
@@ -89,6 +90,17 @@ public class NotificationService {
             contact.setPlateNumber(arrived.plateNumber());
             contact.setCar(join(arrived.brand(), arrived.model()));
             return contactRepository.save(contact);
+        }
+        if (event instanceof MaintenanceDueEvent due) {
+            VisitContact contact = new VisitContact();
+            contact.setVisitId(due.visitId());
+            contact.setClientId(due.clientId());
+            contact.setClientName(due.clientName());
+            contact.setEmail(blankToNull(due.clientEmail()));
+            contact.setPhone(blankToNull(due.clientPhone()));
+            contact.setPlateNumber(due.plateNumber() == null ? "visit #" + due.visitId() : due.plateNumber());
+            contact.setCar(join(due.brand(), due.model()));
+            return contact;
         }
         VisitContact contact = contactRepository.findById(event.visitId()).orElseGet(() -> unknown(event));
         if (event instanceof CarAssignedToBayEvent bay && contact.getVisitId() != null) {
