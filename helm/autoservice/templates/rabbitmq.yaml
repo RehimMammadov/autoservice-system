@@ -1,0 +1,61 @@
+{{- if .Values.rabbitmq.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "autoservice.labels" (dict "name" "rabbitmq" "root" .) | nindent 4 }}
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: {{ .Values.ports.rabbitmq }}
+    - name: management
+      port: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "autoservice.labels" (dict "name" "rabbitmq" "root" .) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        {{- include "autoservice.podLabels" (dict "name" "rabbitmq" "root" .) | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      hostname: rabbitmq
+      containers:
+        - name: rabbitmq
+          image: {{ .Values.rabbitmq.image }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          env:
+            {{- include "autoservice.secretEnv" (dict "env" "RABBITMQ_DEFAULT_USER" "key" "RABBITMQ_USER" "root" .) | nindent 12 }}
+            {{- include "autoservice.secretEnv" (dict "env" "RABBITMQ_DEFAULT_PASS" "key" "RABBITMQ_PASSWORD" "root" .) | nindent 12 }}
+          resources:
+            {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 60
+            periodSeconds: 30
+{{- end }}
