@@ -47,18 +47,40 @@
 
 ## 📑 Table of Contents
 
+- [Quick Start](#-quick-start)
 - [About the Project](#-about-the-project)
 - [Car Visit Lifecycle](#-car-visit-lifecycle)
 - [Business Features](#-business-features)
 - [Architecture](#-architecture)
 - [Messaging: Kafka vs RabbitMQ](#-messaging-kafka-vs-rabbitmq)
 - [Distributed Patterns](#-distributed-patterns)
-- [Tech Stack](#-tech-stack)
 - [Tech Stack Details](#-tech-stack-details)
+- [Delivery Pipeline](#-delivery-pipeline)
 - [Repository Structure](#-repository-structure)
 - [REST API](#-rest-api)
 - [Demo Scenario](#-demo-scenario)
 - [Getting Started](#-getting-started)
+
+---
+
+## ⚡ Quick Start
+
+Everything in Docker, one command after the `.env` file:
+
+```bash
+cp .env.example .env
+docker compose --profile app up -d --build
+```
+
+| What | Where |
+|---|---|
+| Web app | http://localhost:4280 |
+| API gateway + Swagger | http://localhost:8080/swagger-ui.html |
+| Client emails (Mailpit) | http://localhost:8025 |
+| Kafka UI | http://localhost:8090 |
+| RabbitMQ Management | http://localhost:15672 |
+
+Sign in as `admin`, `mechanic`, `warehouse` or `cashier` with the passwords from `.env`. Other ways to run it: services from the IDE, Kubernetes, Helm and Argo CD, see [Getting Started](#-getting-started).
 
 ---
 
@@ -69,6 +91,17 @@ AutoService tracks the **full lifecycle of a car** in a repair shop:
 > **arrival → inspection → faults found → estimate + client approval → parts reservation → repair → invoice + payment → release**
 
 At any moment the administrator sees **how many cars are in service**, **which bays are occupied**, and **the status of every car**, updated **live in real time** over WebSocket.
+
+After the release the system keeps the car's service history, reminds the client by email when the next maintenance is due and credits loyalty bonuses for every paid invoice.
+
+| | |
+|---|---|
+| Microservices | 5 business services + API gateway |
+| Databases | 5 PostgreSQL databases, one per service |
+| Messaging | 4 Kafka topics (events), 7 RabbitMQ queues with dead-letter queues (commands) |
+| Roles | `ADMIN` · `MECHANIC` · `WAREHOUSE` · `CASHIER` |
+| Tests | 52 backend tests (JUnit 5, Mockito, Testcontainers), 58 frontend tests (Vitest) |
+| Delivery | GitHub Actions → GHCR → Helm chart → Argo CD → Kubernetes |
 
 ---
 
@@ -115,65 +148,66 @@ A `SERVICE` visit goes through the same statuses. Its ordered works are already 
 | # | Feature |
 |---|---|
 | 1 | **Car arrival registration**: client, car (plate, VIN, brand, model, mileage) and the visit type:<br/>`REPAIR`: the client has a complaint<br/>`SERVICE`: routine works from the catalog (oil and filter, transmission fluid, coolant, brake fluid, timing belt or chain, filters, spark plugs, brake pads, alignment, tires, diagnostics) with the brand and product chosen for every part; a service visit can also carry a complaint: the ordered works are approved in advance, the faults found for the complaint wait for the client approval, the visit shows both `Service` and `Complaint`<br/>A local phone number gets `+994` automatically |
-| 2 | **Online booking** in advance (date/time slot) in addition to walk-in arrivals |
-| 3 | **Dynamic service bays**: add/remove bays, mark a bay `OUT_OF_ORDER`<br/>Types: `LIFT` · `DIAGNOSTICS` · `PAINT` · `WASH`<br/>Statuses: `FREE` · `OCCUPIED` · `IN_REPAIR` · `READY` · `OUT_OF_ORDER` |
-| 4 | **Auto bay assignment**: free bay of the required type, otherwise a waiting queue; the next car takes a freed bay automatically |
-| 5 | **Live bay map + counters** pushed to the browser via WebSocket |
-| 6 | **Visit history** by plate number (past repairs, mileage) and an **oil service book**: every engine oil change with date, mileage, oil product, oil filter ✓/✗ and the distance since the previous change<br/>The oil filter is optional in the oil change work and can be left out at reception |
-| 7 | **Car identity by VIN**: a car keeps its history when it gets a new plate; a plate can move to another car, the old car stays without a plate with its history. Every visit stores the plate it came with, the car page shows the plate history, reception warns about both cases. A plate of a car that is still in service cannot be moved (409)<br/>A new owner of a car only changes the owner, old visits stay with the previous client |
-| 8 | **Cars**: every car that came to the service with owner, mileage, engine, visit count, last visit and its status; search, "In service now" filter, pages of 20 |
-| 9 | **Clients** (admin): all clients with their cars, visit count and last visit, search and pages of 20<br/>Client page: contact editing, cars, service history (ordered works, faults done ✓ or rejected ✗, parts, invoice), invoices with payment and PDF, notifications |
+| 2 | **Dynamic service bays**: add/remove bays, mark a bay `OUT_OF_ORDER`<br/>Types: `LIFT` · `DIAGNOSTICS` · `PAINT` · `WASH`<br/>Statuses: `FREE` · `OCCUPIED` · `IN_REPAIR` · `READY` · `OUT_OF_ORDER` |
+| 3 | **Auto bay assignment**: free bay of the required type, otherwise a waiting queue; the next car takes a freed bay automatically |
+| 4 | **Live bay map + counters** pushed to the browser via WebSocket |
+| 5 | **Visit history** by plate number (past repairs, mileage) and an **oil service book**: every engine oil change with date, mileage, oil product, oil filter ✓/✗ and the distance since the previous change<br/>The oil filter is optional in the oil change work and can be left out at reception |
+| 6 | **Car identity by VIN**: a car keeps its history when it gets a new plate; a plate can move to another car, the old car stays without a plate with its history. Every visit stores the plate it came with, the car page shows the plate history, reception warns about both cases. A plate of a car that is still in service cannot be moved (409)<br/>A new owner of a car only changes the owner, old visits stay with the previous client |
+| 7 | **Cars**: every car that came to the service with owner, mileage, engine, visit count, last visit and its status; search, "In service now" filter, pages of 20 |
+| 8 | **Clients** (admin): all clients with their cars, visit count and last visit, search and pages of 20<br/>Client page: contact editing, cars, service history (ordered works, faults done ✓ or rejected ✗, parts, invoice), invoices with payment and PDF, bonuses, notifications |
+| 9 | **Maintenance plan per car**, counted from the mileage and date when each work was last done for that car:<br/>engine oil + filter every 5000 / 7500 / 10000 km (chosen per car) · air and cabin filter every 2nd oil change, 12 months or 15000–20000 km · fuel filter 60000 km or 3 years · antifreeze 30000 km or 2 years · brake fluid 40000 km or 3 years · gearbox oil 60000 km<br/>A car without history gets optional "last done at … km" fields at reception; due works are suggested for the order |
+| 10 | **Maintenance reminders**: a daily job (09:00 Baku) and every release check the plan; several due works go to the client in one email |
+| 11 | **Service history PDF** of a car: visits, works, parts, oil changes and the next due maintenance |
 
 ### 🔧 Diagnostics & Repair
 | # | Feature |
 |---|---|
-| 7 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours<br/>A fault has the same categories as the parts catalog (group and subcategory, e.g. Brakes → Brake Pads); the part picker shows the parts of that subcategory first, then the group or all parts, with search |
-| 8 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload; the specialization follows from the fault category (Brakes → Suspension, Lighting → Electrical, Cooling → Engine) |
-| 9 | **Preliminary cost estimate** after inspection |
-| 10 | **Client approval per fault**: approve "brake pads", reject "discs". Works ordered at reception start the inspection already approved; when the mechanic finds nothing else, the estimate is approved without asking the client again |
-| 11 | **Estimated completion time** |
+| 12 | **Inspection**: faults with priority (`CRITICAL` · `RECOMMENDED` · `CAN_WAIT`), required parts, labor type and hours<br/>A fault has the same categories as the parts catalog (group and subcategory, e.g. Brakes → Brake Pads); the part picker shows the parts of that subcategory first, then the group or all parts, with search |
+| 13 | **Mechanic assignment** by specialization (`ENGINE` · `ELECTRICAL` · `SUSPENSION` · `BODY`) and current workload; the specialization follows from the fault category (Brakes → Suspension, Lighting → Electrical, Cooling → Engine) |
+| 14 | **Preliminary cost estimate** after inspection |
+| 15 | **Client approval per fault**: approve "brake pads", reject "discs". Works ordered at reception start the inspection already approved; when the mechanic finds nothing else, the estimate is approved without asking the client again |
+| 16 | **Estimated completion time** |
 
 ### 📦 Spare Parts Warehouse
 | # | Feature |
 |---|---|
-| 12 | **Stock management**: quantity, price, part number, **category → subcategory** (14 groups: Engine Parts → Timing Belts, Chains & Kits, Brakes → Brake Pads, Filters, Oils & Fluids…), **brand** and **supplier company** the stock comes from; add and edit parts in the UI; reservation, release of unused parts on rejection |
-| 13 | **Minimum stock level**: when stock < min, a supplier request is created automatically |
-| 14 | **Multiple suppliers** with different delivery time and price (ZZ Motors, Sassi, EuroParts Import, Caspian Motors Supply and official distributors: Motul, Liqui Moly, Castrol, Mobil, Shell, TotalEnergies Azerbaijan); **part analogs** |
-| 15 | **Part requests**: the mechanic asks the warehouse for a part on the inspection page (from the catalog or a new one by name). The warehouse issues it from stock, orders it from a supplier (the request becomes received when the order is delivered, new again when the order is cancelled) or rejects it with a reason. As soon as the part is in the catalog the mechanic adds it to the fault from the request (**Add to fault**); when the part is reserved for that repair the request closes by itself. Statuses `NEW` · `ORDERED` · `RECEIVED` · `ISSUED` · `USED` · `REJECTED`; history with search; open requests counter in the menu |
+| 17 | **Stock management**: quantity, price, part number, **category → subcategory** (14 groups: Engine Parts → Timing Belts, Chains & Kits, Brakes → Brake Pads, Filters, Oils & Fluids…), **brand** and **supplier company** the stock comes from; add and edit parts in the UI; reservation, release of unused parts on rejection |
+| 18 | **Minimum stock level**: when stock < min, a supplier request is created automatically |
+| 19 | **Multiple suppliers** with different delivery time and price (ZZ Motors, Sassi, EuroParts Import, Caspian Motors Supply and official distributors: Motul, Liqui Moly, Castrol, Mobil, Shell, TotalEnergies Azerbaijan); **part analogs** |
+| 20 | **Part requests**: the mechanic asks the warehouse for a part on the inspection page (from the catalog or a new one by name). The warehouse issues it from stock, orders it from a supplier (the request becomes received when the order is delivered, new again when the order is cancelled) or rejects it with a reason. As soon as the part is in the catalog the mechanic adds it to the fault from the request (**Add to fault**); when the part is reserved for that repair the request closes by itself. A `NEW` request can be removed by its author before the warehouse orders it. When the inspection is completed, open requests for parts that are in no fault are closed automatically and the warehouse is asked to cancel their supplier orders. Statuses `NEW` · `ORDERED` · `RECEIVED` · `ISSUED` · `USED` · `REJECTED`; history with search; open requests counter in the menu |
 
 ### 💳 Billing & Reports
 | # | Feature |
 |---|---|
-| 15 | **Invoice** = labor + parts; **bonus discount**; **prepayment** for expensive parts; payment status |
-| 16 | **Bonuses**: 1 AZN paid = 1 bonus on the client balance when an invoice is paid in full (warranty work earns nothing). The cashier spends them for a discount on an unpaid invoice: 1000 = 5%, 2500 = 10%, 5000 = 15%; the rest stays on the balance, bonuses never expire. The discount can be removed before the first payment and the bonuses go back. Balance and history on the client page, earned bonuses in the invoice PDF and the payment email |
-| 17 | **Warranty**: the same fault returning within 30 days is repaired for free |
-| 18 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
+| 21 | **Invoice** = labor + parts; **bonus discount**; **prepayment** for expensive parts; payment status |
+| 22 | **Bonuses**: 1 AZN paid = 1 bonus on the client balance when an invoice is paid in full (warranty work earns nothing). The cashier spends them for a discount on an unpaid invoice: 1000 = 5%, 2500 = 10%, 5000 = 15%; the rest stays on the balance, bonuses never expire. The discount can be removed before the first payment and the bonuses go back. Balance and history on the client page, earned bonuses in the invoice PDF and the payment email |
+| 23 | **Warranty**: the same fault returning within 30 days is repaired for free |
+| 24 | **Reports**: daily/monthly revenue, most frequent faults, most used parts, average repair time, bay utilization |
 
 ### ✉️ Client Notifications
 | # | Feature |
 |---|---|
-| 19 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received, car released, visit cancelled |
-| 20 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
-| 21 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
-
----
-
+| 25 | **Emails to the client on every step**: car received, in a bay, estimate ready, works approved, parts ordered or arrived, repair started, car ready, invoice issued, payment received with the earned bonuses, car released, visit cancelled, maintenance due |
+| 26 | **Channel by contact data**: email when the client has one, otherwise SMS (logged stub), otherwise skipped; emails are caught by **Mailpit** and never leave the computer |
+| 27 | **Retries**: up to 3 attempts, failed messages can be sent again from the admin page |
 
 ### 🔔 Staff Notifications
 | Role | Notifications in the bell |
 |---|---|
-| Warehouse | Supplier order placed automatically, supplier order delivered (quantity, stock, available), parts missing for a repair, new part request, requested part arrived |
+| Warehouse | Supplier order placed automatically, supplier order delivered (quantity, stock, available), parts missing for a repair, new part request, requested part arrived, part request removed by the mechanic or closed by the completed inspection |
 | Mechanic | New car for inspection, works approved by the client, parts missing, parts arrived and reserved, repair declined, own part request ordered, issued or rejected |
 | Cashier | Car is ready, invoice waits for payment |
 | Admin | Everything above except new inspections, plus estimates waiting for the client and paid invoices |
 
 The bell in the header shows the unread count, refreshes every 10 seconds, pops up a short message for new ones and opens the related page on click. Opening the list marks it read.
 
+---
+
 ## 🏗 Architecture
 
 ```mermaid
 flowchart TB
-    UI["🖥 web<br/>Angular · :4200"]
+    UI["🖥 web<br/>Angular · :4200 dev · :4280 nginx"]
     GW["🛡 api-gateway<br/>Spring Cloud Gateway + JWT + rate limit · :8080"]
 
     subgraph Services
@@ -227,13 +261,13 @@ flowchart TB
 
 | Service | Port | Broker | Responsibility | Database |
 |---|:---:|:---:|---|---|
-| **reception-service** | 8081 | Kafka | Clients, cars, visits, bookings, bays, waiting queue, WebSocket live dashboard | `reception_db` |
-| **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check | `diagnostics_db` |
-| **parts-service** | 8083 | RabbitMQ | Stock, reservations, suppliers, auto-reorder, analogs | `parts_db` |
-| **billing-service** | 8084 | RabbitMQ, Kafka | Estimates, invoices, discounts, payments, reports | `billing_db` |
+| **reception-service** | 8081 | Kafka | Clients, cars, visits, bays, waiting queue, maintenance plan and reminders, service history PDF, WebSocket live dashboard | `reception_db` |
+| **diagnostics-service** | 8082 | Kafka + RabbitMQ | Inspections, faults, mechanics, client approval, repair statuses, warranty check; sends the parts and billing commands | `diagnostics_db` |
+| **parts-service** | 8083 | RabbitMQ + Kafka | Stock, reservations, suppliers, auto-reorder, analogs, part requests | `parts_db` |
+| **billing-service** | 8084 | RabbitMQ + Kafka | Estimates, invoices, bonuses, payments, PDF, reports | `billing_db` |
 | **notification-service** | 8085 | Kafka | Emails and SMS to clients built from all events, retries, notification history; in-app staff notifications by role | `notification_db` |
-| **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, CORS | – |
-| **web** | 4200 | – | Admin panel | – |
+| **api-gateway** | 8080 | – | Single entry point, routing, JWT validation, role rules, rate limit, CORS | – |
+| **web** | 4200 / 4280 | – | Admin panel (Angular dev server / nginx in Docker and Kubernetes) | – |
 
 ---
 
@@ -251,7 +285,7 @@ flowchart TB
 
 | Topic | Events | Producer | Consumers |
 |---|---|---|---|
-| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` | reception | diagnostics, notification |
+| `car-events` | `CarArrived` · `CarAssignedToBay` · `VisitCancelled` · `CarReleased` · `MaintenanceDue` | reception | diagnostics, notification |
 | `repair-events` | `DiagnosisCompleted` · `EstimateSent` · `EstimateApproved` · `RepairStarted` · `RepairCompleted` | diagnostics | reception, notification |
 | `parts-events` | `PartsReserved` · `PartsUnavailable` · `PartsReleased` · `PartsConsumed` · `PartsArrived` · `SupplierOrderPlaced` · `SupplierOrderDelivered` · `PartRequestChanged` | parts | diagnostics, notification |
 | `billing-events` | `InvoiceStatusChanged` (issued, partially paid, paid) | billing | reception, notification |
@@ -276,14 +310,15 @@ flowchart TB
 
 | Pattern | Where | How |
 |---|---|---|
-| 🗄 **Database per service** | All services | 4 separate PostgreSQL databases, no shared tables |
+| 🗄 **Database per service** | All services | 5 separate PostgreSQL databases with their own Flyway migrations, no shared tables; services share only the event and command classes from `common` |
 | 🔁 **Saga (choreography)** | diagnostics ↔ parts ↔ billing | Diagnosis → parts on hold → approval: rejected parts released (compensation), approved stay reserved or `WAITING_PARTS` → repair → parts written off |
 | ♻️ **Idempotent consumer** | All consumers | `processed_messages` table keyed by `eventId`; parts commands deduplicated in `processed_commands` by `commandId` |
 | ☠️ **Dead-letter queue + retry** | RabbitMQ | 3 attempts with backoff (1s → 2s), then `*.dlq` with `x-exception-message`, `x-original-queue`, `x-failed-at`; billing exposes the DLQ and a replay endpoint |
 | 🔗 **Correlation ID** | HTTP + Kafka + RabbitMQ | `X-Correlation-Id` header propagated everywhere and written to logs (MDC) |
 | 🚦 **Rate limiting** | api-gateway + Redis | Token bucket per user (or IP before login) with `RequestRateLimiter` / `RedisRateLimiter`: 20 requests per second, bursts up to 40, then `429 Too Many Requests` with `X-RateLimit-*` headers. Failed logins counted per IP in Redis: after 5 in a minute the address gets `429` with `Retry-After` |
 | ⚡ **Distributed cache** | reception, parts + Redis | Spring Cache with Redis: the service works catalog and the supplier list are read from Redis (JSON, TTL 30 min); creating or editing a supplier evicts the cache. Redis errors only skip the cache, the request still works |
-| 📤 **Transactional outbox** | diagnostics *(optional)* | Event stored in the same DB transaction, then published |
+| 🔒 **Pessimistic lock** | billing | The bonus balance row is locked (`SELECT … FOR UPDATE`) while bonuses are spent or credited; a unique key allows only one credit per invoice |
+| 📡 **Real-time push** | reception + WebSocket | STOMP over `/ws` through the gateway; every visit or bay change pushes the bay map and counters to all open browsers |
 
 ### Saga: approval and parts reservation
 
@@ -318,7 +353,7 @@ sequenceDiagram
 
 ---
 
-## 🛠 Tech Stack
+## 🛠 Tech Stack Details
 
 ### ⚙️ Backend
 
@@ -330,7 +365,7 @@ sequenceDiagram
 | **Spring Data JPA + Hibernate** | Persistence | All services |
 | **PostgreSQL 16** | One database per service | All services |
 | **Flyway** | Schema migrations + seed data | All services |
-| **Spring Kafka** | Event streaming | reception, diagnostics, billing |
+| **Spring Kafka** | Event streaming | reception, diagnostics, parts, billing, notification |
 | **Spring AMQP** | RabbitMQ commands | diagnostics, parts, billing |
 | **Spring WebSocket + STOMP + SockJS** | Live dashboard: `/topic/bays`, `/topic/stats`, `/topic/queue` | reception |
 | **Spring Cloud Gateway** | Routing, CORS, rate limiting (`RequestRateLimiter`) | api-gateway |
@@ -340,6 +375,7 @@ sequenceDiagram
 | **springdoc-openapi** | Swagger UI | All services |
 | **MapStruct + Lombok** | DTO mapping, less boilerplate | All services |
 | **Bean Validation + @ControllerAdvice** | Input validation, global error handling | All services |
+| **OpenHTMLtoPDF** (PDFBox) | Estimate, invoice and service history PDFs rendered from HTML | billing, reception |
 | **JUnit 5 · Mockito · Testcontainers** | Unit and integration tests | All services |
 | **Maven multi-module** | Build; shared `common` module for events | Whole backend |
 
@@ -363,16 +399,51 @@ sequenceDiagram
 | **Docker Compose** | Infrastructure by default: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit. Profile `app` adds the 6 services and the web app, started in order by health checks |
 | **Kubernetes (Minikube)** | Namespace `autoservice`; Deployments + Services for the 6 services and the web app (startup, readiness and liveness probes on actuator, init containers that wait for their dependencies, memory limits, zero-downtime rolling updates); StatefulSets + PVC for Postgres and Kafka; RabbitMQ, Redis, Mailpit; ConfigMap + Secret; HPA 1→2 for the gateway and reception; Ingress NGINX; Kustomize |
 | **Helm** | Chart `helm/autoservice` renders the same objects as `k8s/`, configured through `values.yaml` (images, resources, probes, HPA, Ingress, every infrastructure part can be switched off); `values-ghcr.yaml` runs the CI images from GHCR; Kafka topics are created by a post-install / post-upgrade hook; pods restart when the ConfigMap changes; HPA waits 3 minutes before scaling up, so JVM start-up does not add pods |
-| **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
+| **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, Kubernetes manifests and Helm chart check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
 | **GHCR** | Container registry |
 | **Argo CD** | GitOps: the `autoservice` Application keeps the namespace equal to the Helm chart in Git (auto-sync, self-heal, prune, server-side apply, retries); installed from `argocd/install` (v3.5.8 without Dex, ApplicationSet and notifications, about 280 MB) |
+
+---
+
+## 🚚 Delivery Pipeline
+
+```mermaid
+flowchart LR
+    DEV["feature/* branch"] -- PR --> SPRINT["sprint/week-*"]
+    SPRINT -- PR --> DEVELOP["develop"]
+    DEVELOP -- release PR --> MAIN["main"]
+
+    subgraph CI["GitHub Actions · ci.yml"]
+        T1["Backend tests<br/>mvn verify + Testcontainers"]
+        T2["Frontend tests<br/>Vitest + production build"]
+        T3["Compose config"]
+        T4["k8s + Helm<br/>kustomize · helm lint · template"]
+        IMG["7 images<br/>Buildx + cache"]
+        T1 --> IMG
+    end
+
+    DEV -. push .-> CI
+    DEVELOP -. push .-> CI
+    IMG -- "develop / main only" --> GHCR[("GHCR<br/>autoservice-*")]
+
+    DEVELOP -- "helm/autoservice" --> ARGO["Argo CD<br/>polls every 60 s"]
+    ARGO -- "sync · self-heal · prune" --> K8S["Minikube<br/>namespace autoservice"]
+    GHCR -. "values-ghcr.yaml" .-> K8S
+```
+
+| Stage | Tool | Result |
+|---|---|---|
+| Build and test | GitHub Actions | Every push and pull request: backend and frontend tests, Compose file, Kubernetes manifests and Helm chart checked |
+| Package | Docker Buildx → GHCR | Pushes to `develop` and `main` publish 7 images tagged with the commit SHA, the branch and `latest` |
+| Describe | Helm chart in Git | `helm/autoservice` is the single description of the deployment: images, resources, probes, HPA, Ingress |
+| Deploy | Argo CD | The cluster follows the chart on `develop`: a merged change is applied within a minute, manual edits in the cluster are reverted |
 
 ---
 
 ## 📁 Repository Structure
 
 ```
-autoservice/
+autoservice-system/
 ├── pom.xml                  # parent POM: versions and plugins
 ├── common/                  # shared events, topic/queue names, enums
 ├── services/
@@ -388,8 +459,8 @@ autoservice/
 ├── k8s/                     # Kubernetes manifests (kubectl apply -k k8s)
 ├── helm/autoservice/        # Helm chart (values.yaml, values-ghcr.yaml)
 ├── argocd/                  # Argo CD install (Kustomize) and the autoservice Application
-├── .github/workflows/       # CI/CD
-├── docs/                    # diagrams, event flow, API list
+├── postman/                 # Postman collection with all API requests
+├── .github/workflows/       # CI
 └── README.md
 ```
 
@@ -419,15 +490,19 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | Diagnostics: inspections, faults, repair status | ✅ | ✅ | ❌ | ❌ |
 | Diagnostics: client approval, mechanics | ✅ | ❌ | ❌ | ❌ |
 | Parts: read | ✅ | ✅ | ✅ | ❌ |
+| Parts: create and remove part requests | ✅ | ✅ | ✅ | ❌ |
 | Parts: stock, suppliers, orders | ✅ | ❌ | ✅ | ❌ |
-| Billing: estimates, invoices, payments, PDF | ✅ | ❌ | ❌ | ✅ |
+| Billing: estimates, invoices, payments, bonuses, PDF | ✅ | ❌ | ❌ | ✅ |
+| Client notifications | ✅ | ❌ | ❌ | ❌ |
+| Staff notifications (own role) | ✅ | ✅ | ✅ | ✅ |
 | Billing: dead letters | ✅ | ❌ | ❌ | ❌ |
 
 - No or invalid token → `401` with `WWW-Authenticate: Bearer`; wrong role → `403`; both as ProblemDetail with the correlation ID.
 - The gateway removes `Authorization` and any client-sent `X-User-*` headers, then forwards `X-User-Name`, `X-User-Roles` and `X-Correlation-Id` to the service.
 - Service down → `503` ProblemDetail.
 - WebSocket `/ws` is routed to reception; the browser cannot send headers in the handshake, so only for `/ws` the token is accepted as `?access_token=` and removed before forwarding.
-- CORS allows `http://localhost:4200` (`CORS_ALLOWED_ORIGINS`).
+- Requests are limited per user with Redis (20 per second, bursts up to 40); 5 failed logins in a minute from one IP give `429`.
+- CORS allows `http://localhost:4200` by default; Docker Compose and Kubernetes set their own origins with `CORS_ALLOWED_ORIGINS`.
 </details>
 
 <details>
@@ -445,6 +520,9 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/reception/cars?plate=` | Search cars by part of the plate, up to 10 |
 | `GET` | `/reception/cars/overview` | All cars with owner, visit count, last visit and its status, newest visit first (admin, cashier) |
 | `GET` | `/reception/cars/{plate}/history` | Visit history and plate history by plate or VIN |
+| `GET` | `/reception/cars/{plate}/history/pdf` | Service history PDF of the car |
+| `GET` · `PUT` | `/reception/cars/{plate}/maintenance` | Maintenance plan: oil interval, last done mileage and date per work, due and overdue works |
+| `POST` | `/reception/maintenance/reminders/run` | Run the reminder job now instead of waiting for 09:00 (admin) |
 | `GET` | `/reception/cars/vin/{vin}` | Car by VIN, used at reception to detect a plate change |
 | `GET` | `/reception/clients/overview` | Clients with cars, visit count and last visit, newest visit first (admin) |
 | `GET` | `/reception/clients/{id}/history` | Client, cars and all visits (admin) |
@@ -453,7 +531,6 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `PATCH` | `/reception/bays/{id}/status` | Change bay status |
 | `GET` | `/reception/live-board` | Bay map + cars-in-service counter snapshot |
 | `WS` | `/ws?access_token=` (STOMP, via gateway) | Live updates: `/topic/bays`, `/topic/cars-in-service`; snapshot on subscribe: `/app/bays`, `/app/cars-in-service` |
-| `POST` | `/reception/bookings` | Online booking |
 </details>
 
 <details>
@@ -494,12 +571,14 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` · `PUT` · `DELETE` | `/parts/{id}/suppliers[/{supplierId}]` | Supplier offers for a part: price and delivery days |
 | `GET` · `POST` · `PUT` | `/parts/suppliers` | Suppliers |
 | `GET` · `POST` | `/parts/supplier-orders?status=` | Supplier orders, automatic and manual |
+| `POST` | `/parts/supplier-orders/new-part` | Order a part that is not in the catalog yet: it is added with zero stock and ordered |
 | `POST` | `/parts/supplier-orders/{id}/deliver` | Delivery: stock grows, waiting repairs get their parts (`PartsArrived`) |
 | `POST` | `/parts/supplier-orders/{id}/cancel` | Cancel open order |
 | `GET` · `POST` | `/parts/requests?status=&visitId=` | Part requests from mechanics; mechanics can create them |
 | `GET` | `/parts/requests/counts` | Number of requests per status |
 | `POST` | `/parts/requests/{id}/order` | Link an open supplier order, status `ORDERED` |
 | `POST` | `/parts/requests/{id}/receive` · `/issue` · `/reject` | Received, issued to the mechanic (needs stock), rejected with a reason |
+| `DELETE` | `/parts/requests/{id}` | Remove a `NEW` request: its author, admin or warehouse |
 </details>
 
 <details>
@@ -513,6 +592,8 @@ Demo users: `admin` · `mechanic` · `warehouse` · `cashier`. Passwords and `JW
 | `GET` | `/billing/invoices/{visitId}` | Final invoice with payments |
 | `POST` | `/billing/invoices/{id}/pay` | Full or partial payment: `CASH` · `CARD` · `TRANSFER` |
 | `POST` | `/billing/estimates/{visitId}/prepay` | Prepayment for expensive parts, carried over to the invoice |
+| `POST` · `DELETE` | `/billing/invoices/{id}/bonus` | Spend client bonuses for a 5 / 10 / 15% discount; remove it before the first payment and give the bonuses back |
+| `GET` | `/billing/bonuses/{clientId}` | Bonus balance, current tier and history |
 | `GET` | `/billing/estimates/{visitId}/pdf` · `/billing/invoices/{visitId}/pdf` | PDF: client, car, engine, works, parts, discount, warranty, payments |
 | `GET` | `/billing/dead-letters` | Failed billing commands per dead-letter queue |
 | `POST` | `/billing/dead-letters/{queue}/replay?limit=` | Move failed commands back to the work queue |
@@ -584,7 +665,7 @@ An existing `.env` needs the new line `REDIS_PASSWORD=...` (see `.env.example`),
 ### Run services
 
 ```bash
-mvn clean install
+mvn install -DskipTests
 mvn -pl services/reception-service spring-boot:run
 mvn -pl services/diagnostics-service spring-boot:run
 mvn -pl services/parts-service spring-boot:run
@@ -624,7 +705,8 @@ Open http://localhost:4200 and sign in as `admin`, `mechanic`, `warehouse` or `c
 | Diagnostics pages | Inspections list by status; inspection page: record faults with parts from the catalog (warranty marked automatically), complete inspection, client approval per fault with the billing estimate, start and complete repair |
 | Warehouse pages | Spare parts with stock level bar and status tabs, receive delivery / write off / order from a supplier (offers with price and delivery days); supplier orders with receive and cancel |
 | Billing pages | Invoices and estimates with status tabs and totals, payment and prepayment dialog (cash, card, transfer; recorded only), PDF opened in a new tab; reports with Chart.js: revenue per day and month, payment methods, frequent faults, bay utilization, most used parts |
-| Tests | `npm test` (Vitest): auth service, guards, interceptors |
+| Client pages | Clients list, client page with cars, service history, invoices, bonuses and notifications; car page with the maintenance plan and the service history PDF |
+| Tests | `npm test` (Vitest): auth, guards, interceptors, page helpers, bonus and maintenance helpers |
 
 ### Run everything in Docker
 
@@ -793,6 +875,7 @@ A release installed earlier with Helm is taken over without restarts: the chart 
 | Backend tests | JDK 21, `mvn -B verify` (unit + Testcontainers), test reports uploaded on failure |
 | Frontend tests | Node 24, `npm ci`, `ng test`, production build |
 | Docker Compose config | `docker compose config` with and without the `app` profile |
+| Kubernetes manifests and Helm chart | `kubectl kustomize` for `k8s/` and `argocd/install`, `helm lint` with both values files, `helm template` |
 | Images | 7 images built with Buildx and the GitHub Actions cache; pushed to `ghcr.io/<owner>/autoservice-<name>` with the commit SHA, branch and `latest` tags only on pushes to `main` and `develop` |
 
 ### Commit convention
