@@ -77,6 +77,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
       - run: kubectl kustomize k8s > /dev/null
+      - run: kubectl kustomize argocd/install > /dev/null
       - run: helm lint helm/autoservice
       - run: helm lint helm/autoservice -f helm/autoservice/values-ghcr.yaml
       - run: helm template autoservice helm/autoservice -n autoservice > /dev/null
