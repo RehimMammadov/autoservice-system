@@ -1,0 +1,95 @@
+{{- $root := . -}}
+{{- range $name, $service := .Values.services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "autoservice.labels" (dict "name" $name "root" $root) | nindent 4 }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "autoservice.labels" (dict "name" $name "root" $root) | nindent 4 }}
+spec:
+  {{- if not (and $service.autoscaling $root.Values.autoscaling.maxReplicas) }}
+  replicas: {{ $service.replicas | default 1 }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "autoservice.podLabels" (dict "name" $name "root" $root) | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "autoservice.configChecksum" $root }}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- with $root.Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $service.dependsOn }}
+      initContainers:
+        - name: wait-for-dependencies
+          image: {{ $root.Values.waitImage }}
+          command: ["sh", "-c"]
+          args:
+            - for target in{{ range $service.dependsOn }} {{ . }}:{{ index $root.Values.ports . }}{{ end }}; do until nc -z -w 2 ${target%%:*} ${target##*:}; do echo "waiting for $target"; sleep 3; done; done
+          resources:
+            limits:
+              memory: 16Mi
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "autoservice.image" (dict "name" $name "root" $root) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: autoservice-config
+            - secretRef:
+                name: {{ $root.Values.existingSecret }}
+          {{- if $service.database }}
+          env:
+            - name: DB_NAME
+              value: {{ $service.database }}
+          {{- end }}
+          resources:
+            {{- toYaml $service.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            {{- toYaml $root.Values.probes.startup | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            {{- toYaml $root.Values.probes.readiness | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            {{- toYaml $root.Values.probes.liveness | nindent 12 }}
+{{- end }}

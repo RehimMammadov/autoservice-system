@@ -362,10 +362,10 @@ sequenceDiagram
 | **Docker** | Multi-stage images: one `docker/service.Dockerfile` for every Java service (Maven → layered jar on `eclipse-temurin:21-jre-alpine`, non-root user, health check on `/actuator/health/readiness`), `web/Dockerfile` (Angular build → nginx that serves the app and proxies `/api` and `/ws` to the gateway) |
 | **Docker Compose** | Infrastructure by default: Postgres (5 DBs), Kafka (KRaft), Kafka UI, RabbitMQ + Management, Redis, Mailpit. Profile `app` adds the 6 services and the web app, started in order by health checks |
 | **Kubernetes (Minikube)** | Namespace `autoservice`; Deployments + Services for the 6 services and the web app (startup, readiness and liveness probes on actuator, init containers that wait for their dependencies, memory limits, zero-downtime rolling updates); StatefulSets + PVC for Postgres and Kafka; RabbitMQ, Redis, Mailpit; ConfigMap + Secret; HPA 1→2 for the gateway and reception; Ingress NGINX; Kustomize |
-| **Helm** | Manifests packaged as the `autoservice` chart |
+| **Helm** | Chart `helm/autoservice` renders the same objects as `k8s/`, configured through `values.yaml` (images, resources, probes, HPA, Ingress, every infrastructure part can be switched off); `values-ghcr.yaml` runs the CI images from GHCR; Kafka topics are created by a post-install / post-upgrade hook; pods restart when the ConfigMap changes; HPA waits 3 minutes before scaling up, so JVM start-up does not add pods |
 | **GitHub Actions** | `ci.yml`: backend tests (`mvn verify` with Testcontainers), frontend tests and build, Docker Compose config check, 7 images built on every push and pushed to GHCR from `main` and `develop` |
 | **GHCR** | Container registry |
-| **Argo CD** | GitOps: cluster state synced from `/helm` |
+| **Argo CD** | GitOps: the `autoservice` Application keeps the namespace equal to the Helm chart in Git (auto-sync, self-heal, prune, server-side apply, retries); installed from `argocd/install` (v3.5.8 without Dex, ApplicationSet and notifications, about 280 MB) |
 
 ---
 
@@ -386,8 +386,8 @@ autoservice/
 ├── docker/                  # service.Dockerfile, postgres init script
 ├── docker-compose.yml
 ├── k8s/                     # Kubernetes manifests (kubectl apply -k k8s)
-├── helm/autoservice/        # Helm chart
-├── argocd/                  # Argo CD Application
+├── helm/autoservice/        # Helm chart (values.yaml, values-ghcr.yaml)
+├── argocd/                  # Argo CD install (Kustomize) and the autoservice Application
 ├── .github/workflows/       # CI/CD
 ├── docs/                    # diagrams, event flow, API list
 └── README.md
@@ -710,6 +710,79 @@ Keep it running (on Windows in a terminal started as administrator) and open htt
 | redis | Deployment | 128 Mi |
 | mailpit | Deployment | 128 Mi |
 | web (nginx, proxies `/api` and `/ws` to the gateway) | Deployment | 96 Mi |
+
+### Run with Helm
+
+The chart deploys the same system as `k8s/` and is the recommended way: one release, versioned upgrades and rollbacks. Prepare Minikube and the images as in the previous section, then:
+
+```bash
+kubectl create namespace autoservice
+kubectl -n autoservice create secret generic autoservice-secrets --from-env-file=.env
+helm install autoservice helm/autoservice -n autoservice
+kubectl -n autoservice get pods -w
+```
+
+| What | Command |
+|---|---|
+| Change a value | `helm upgrade autoservice helm/autoservice -n autoservice --set autoscaling.maxReplicas=3` |
+| History | `helm history autoservice -n autoservice` |
+| Roll back | `helm rollback autoservice <revision> -n autoservice` |
+| Images from GHCR (built by CI) | `kubectl -n autoservice create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=<user> --docker-password=<token with read:packages>`, then `helm upgrade autoservice helm/autoservice -n autoservice -f helm/autoservice/values-ghcr.yaml` |
+| Render without installing | `helm template autoservice helm/autoservice -n autoservice` |
+| Remove | `helm uninstall autoservice -n autoservice` (the PVCs with the data stay until the namespace is deleted) |
+
+| Value | Default | Meaning |
+|---|---|---|
+| `image.registry` / `image.namePrefix` / `image.tag` | `autoservice` / – / `local` | Image name `<registry>/<namePrefix><service>:<tag>` |
+| `existingSecret` | `autoservice-secrets` | Secret with the `.env` values, never part of the chart |
+| `services.<name>.resources`, `.dependsOn`, `.autoscaling` | see `values.yaml` | Per service limits, dependencies the init container waits for, HPA on/off |
+| `autoscaling.minReplicas` / `maxReplicas` / `targetCPUUtilizationPercentage` | 1 / 2 / 70 | HPA for the gateway and reception; `maxReplicas: 0` turns it off and the Deployments get `replicas: 1` |
+| `postgres.enabled`, `kafka.enabled`, `rabbitmq.enabled`, `redis.enabled`, `mailpit.enabled` | true | Switch off a part to use an external service instead |
+| `ingress.enabled` / `ingress.host` | true / – | Ingress NGINX in front of the web app |
+
+A deployment made earlier with `kubectl apply -k k8s` can be taken over without losing data: annotate its objects with `meta.helm.sh/release-name=autoservice` and `meta.helm.sh/release-namespace=autoservice`, label them `app.kubernetes.io/managed-by=Helm`, delete the finished `kafka-topics` Job and run `helm install ... --force-conflicts`. The StatefulSets keep their PVCs, because the chart uses the same names.
+
+### GitOps with Argo CD
+
+Argo CD runs inside the cluster and keeps the `autoservice` namespace equal to the chart `helm/autoservice` in Git. A push that changes the chart or `values.yaml` reaches the cluster within a minute; manual changes in the cluster are reverted (self-heal); objects removed from the chart are deleted (prune).
+
+```
+git push ──► GitHub (helm/autoservice) ◄── Argo CD polls every 60 s ──► namespace autoservice
+```
+
+Install Argo CD (after Minikube and the images, see above):
+
+```bash
+kubectl apply --server-side -k argocd/install
+kubectl -n argocd rollout status statefulset/argocd-application-controller
+```
+
+The repository is private, so Argo CD needs a read-only GitHub token (fine-grained, only this repository, Contents: Read-only). It is stored only in the cluster:
+
+```bash
+kubectl -n argocd create secret generic autoservice-repo --from-literal=type=git --from-literal=url=https://github.com/RehimMammadov/autoservice-system.git --from-literal=username=<github user> --from-literal=password=<token>
+kubectl -n argocd label secret autoservice-repo argocd.argoproj.io/secret-type=repository
+```
+
+Create the application secret from `.env` (as for Helm) and the Application:
+
+```bash
+kubectl create namespace autoservice
+kubectl -n autoservice create secret generic autoservice-secrets --from-env-file=.env
+kubectl apply -f argocd/application.yaml
+```
+
+The Application follows `develop`; another branch can be watched with `kubectl -n argocd patch application autoservice --type merge -p '{"spec":{"source":{"targetRevision":"sprint/week-07"}}}'`.
+
+| What | Command |
+|---|---|
+| Web UI | `kubectl -n argocd port-forward svc/argocd-server 8081:80` → http://localhost:8081, user `admin` |
+| Initial admin password | `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}"` and decode it from Base64 |
+| Status | `kubectl -n argocd get application autoservice` (SYNC STATUS, HEALTH STATUS) |
+| Resources and their state | `kubectl -n argocd get application autoservice -o jsonpath="{range .status.resources[*]}{.kind}/{.name} {.status} {.health.status}{'\n'}{end}"` |
+| Sync now | `kubectl -n argocd patch application autoservice --type merge -p '{"operation":{"sync":{}}}'` |
+
+A release installed earlier with Helm is taken over without restarts: the chart renders the same objects, Argo CD adds its tracking annotation on the first sync, and the Helm records (`kubectl -n autoservice delete secret -l owner=helm,name=autoservice`) are removed so that only Argo CD manages the namespace. Deleting the Application leaves the running system in place (no finalizer).
 
 ### CI
 

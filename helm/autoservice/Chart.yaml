@@ -1,0 +1,13 @@
+apiVersion: v2
+name: autoservice
+description: AutoService Management System - six Spring Boot services, Angular web app and their infrastructure
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - spring-boot
+  - kafka
+  - rabbitmq
+  - angular
+maintainers:
+  - name: Rahim Mammadov

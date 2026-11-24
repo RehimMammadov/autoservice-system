@@ -69,9 +69,22 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose --profile app config --quiet
 
+  kubernetes:
+    name: Kubernetes manifests and Helm chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: kubectl kustomize k8s > /dev/null
+      - run: kubectl kustomize argocd/install > /dev/null
+      - run: helm lint helm/autoservice
+      - run: helm lint helm/autoservice -f helm/autoservice/values-ghcr.yaml
+      - run: helm template autoservice helm/autoservice -n autoservice > /dev/null
+
   images:
     name: Image ${{ matrix.image }}
-    needs: [backend, frontend, compose]
+    needs: [backend, frontend, compose, kubernetes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
