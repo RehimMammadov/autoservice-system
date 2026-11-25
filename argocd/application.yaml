@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/RehimMammadov/autoservice-system.git
-    targetRevision: develop
+    targetRevision: main
     path: helm/autoservice
     helm:
       releaseName: autoservice
