@@ -1,0 +1,99 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>fact_check</mat-icon>Inspections</h2>
+      <p class="card-description">
+        An inspection starts automatically when a car takes a bay. Open one to record faults, get the client's decision and run the repair.
+      </p>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Plate, inspector, #visit..."
+          aria-label="Search inspections"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Inspection status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ counts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Inspection</th>
+          <th>Car</th>
+          <th>Inspector</th>
+          <th>Started</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (inspections().state) {
+          @case ('loading') {
+            <tr><td colspan="6" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="6" class="empty muted">
+                Diagnostics service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.inspection.id) {
+              <tr class="clickable" (click)="open(row.inspection)">
+                <td>
+                  <strong>#{{ row.inspection.id }}</strong>
+                  @if (row.inspection.visitType === 'SERVICE') {
+                    <span class="badge badge-primary type">Service</span>
+                    @if (row.inspection.clientComplaint) {
+                      <span class="badge badge-danger type">Complaint</span>
+                    }
+                  }
+                </td>
+                <td>
+                  <span class="row-text">
+                    <strong>{{ row.inspection.plateNumber }}</strong>
+                    <small>Visit #{{ row.inspection.visitId }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span class="cell-main">
+                    <span class="avatar" [style.background]="row.color">{{ row.avatar }}</span>
+                    {{ row.inspection.inspectorName }}
+                  </span>
+                </td>
+                <td>{{ row.inspection.startedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                <td class="actions"><mat-icon class="muted">chevron_right</mat-icon></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty muted">No inspections in this list</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

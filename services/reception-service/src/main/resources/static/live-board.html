@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Bay Board</title>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #f5f6f8;
+            --card: #ffffff;
+            --text: #1d2330;
+            --muted: #6b7280;
+            --border: #e3e6eb;
+            --free: #1f9d55;
+            --occupied: #d97706;
+            --out: #9ca3af;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 24px 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+        main { max-width: 1100px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 22px; }
+        .status { font-size: 14px; color: var(--muted); }
+        .status b { color: var(--free); }
+        .status b.off { color: #dc2626; }
+        .counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+        .counter { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+        .counter span { display: block; font-size: 13px; color: var(--muted); }
+        .counter strong { font-size: 30px; font-variant-numeric: tabular-nums; }
+        .bays { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+        .bay { background: var(--card); border: 1px solid var(--border); border-left: 6px solid var(--out); border-radius: 10px; padding: 14px; transition: background .4s; }
+        .bay.FREE { border-left-color: var(--free); }
+        .bay.OCCUPIED { border-left-color: var(--occupied); }
+        .bay.flash { background: #fff7d6; }
+        .bay h3 { margin: 0 0 6px; font-size: 16px; }
+        .bay .state { font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+        .bay.FREE .state { color: var(--free); }
+        .bay.OCCUPIED .state { color: var(--occupied); }
+        .bay.OUT_OF_SERVICE .state { color: var(--out); }
+        .bay .car { margin-top: 8px; font-size: 14px; min-height: 20px; }
+        .bay .since { font-size: 12px; color: var(--muted); }
+        h2 { font-size: 16px; margin: 28px 0 10px; }
+        #log { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font: 12px/1.6 ui-monospace, Consolas, monospace; max-height: 220px; overflow: auto; margin: 0; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Live Bay Board</h1>
+        <div class="status">WebSocket: <b id="ws-status" class="off">connecting…</b></div>
+    </header>
+
+    <section class="counters">
+        <div class="counter"><span>Cars in service</span><strong id="c-in-service">–</strong></div>
+        <div class="counter"><span>In bays</span><strong id="c-in-bays">–</strong></div>
+        <div class="counter"><span>Waiting in queue</span><strong id="c-waiting">–</strong></div>
+        <div class="counter"><span>Free bays</span><strong id="c-free">–</strong></div>
+        <div class="counter"><span>Out of service</span><strong id="c-out">–</strong></div>
+    </section>
+
+    <section class="bays" id="bays"></section>
+
+    <h2>Updates</h2>
+    <pre id="log"></pre>
+</main>
+
+<script>
+    const previous = new Map();
+
+    function log(message) {
+        const line = new Date().toLocaleTimeString() + "  " + message + "\n";
+        const target = document.getElementById("log");
+        target.textContent = line + target.textContent;
+    }
+
+    function renderCounter(counter) {
+        document.getElementById("c-in-service").textContent = counter.inService;
+        document.getElementById("c-in-bays").textContent = counter.inBays;
+        document.getElementById("c-waiting").textContent = counter.waiting;
+        document.getElementById("c-free").textContent = counter.freeBays;
+        document.getElementById("c-out").textContent = counter.outOfServiceBays;
+    }
+
+    function renderBays(bays) {
+        const container = document.getElementById("bays");
+        container.replaceChildren();
+        bays.forEach(bay => {
+            const key = bay.status + "|" + (bay.visitId ?? "");
+            const changed = previous.has(bay.id) && previous.get(bay.id) !== key;
+            previous.set(bay.id, key);
+
+            const card = document.createElement("div");
+            card.className = "bay " + bay.status + (changed ? " flash" : "");
+
+            const title = document.createElement("h3");
+            title.textContent = bay.name;
+            const state = document.createElement("div");
+            state.className = "state";
+            state.textContent = bay.status.replaceAll("_", " ");
+            const car = document.createElement("div");
+            car.className = "car";
+            car.textContent = bay.plateNumber ? bay.plateNumber + " · visit " + bay.visitId : "";
+            const since = document.createElement("div");
+            since.className = "since";
+            since.textContent = bay.occupiedSince ? "since " + new Date(bay.occupiedSince).toLocaleTimeString() : "";
+
+            card.append(title, state, car, since);
+            container.append(card);
+            if (changed) {
+                setTimeout(() => card.classList.remove("flash"), 1500);
+            }
+        });
+    }
+
+    const protocol = location.protocol === "https:" ? "wss://" : "ws://";
+    const client = new StompJs.Client({
+        brokerURL: protocol + location.host + "/ws",
+        reconnectDelay: 3000
+    });
+
+    client.onConnect = () => {
+        const status = document.getElementById("ws-status");
+        status.textContent = "connected";
+        status.className = "";
+        log("connected");
+
+        client.subscribe("/app/bays", message => renderBays(JSON.parse(message.body)));
+        client.subscribe("/app/cars-in-service", message => renderCounter(JSON.parse(message.body)));
+
+        client.subscribe("/topic/bays", message => {
+            renderBays(JSON.parse(message.body));
+            log("bay map updated");
+        });
+        client.subscribe("/topic/cars-in-service", message => {
+            const counter = JSON.parse(message.body);
+            renderCounter(counter);
+            log("counter: " + counter.inService + " in service, " + counter.waiting + " waiting, " + counter.freeBays + " free bays");
+        });
+    };
+
+    client.onWebSocketClose = () => {
+        const status = document.getElementById("ws-status");
+        status.textContent = "disconnected, retrying…";
+        status.className = "off";
+    };
+
+    client.activate();
+</script>
+</body>
+</html>

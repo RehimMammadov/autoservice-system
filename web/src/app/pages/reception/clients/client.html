@@ -1,0 +1,500 @@
+<div class="page-stack">
+  <a mat-button routerLink="/reception/clients" class="back"><mat-icon>arrow_back</mat-icon>All clients</a>
+
+  @switch (history().state) {
+    @case ('loading') {
+      <section class="card center"><mat-spinner diameter="32" /></section>
+    }
+    @case ('error') {
+      <section class="card center">
+        <mat-icon class="big muted">person_off</mat-icon>
+        <p class="muted">Client not found or reception service is not available.</p>
+        <button mat-button type="button" (click)="reload()">Try again</button>
+      </section>
+    }
+    @default {
+      @if (client(); as current) {
+        <section class="card">
+          <div class="card-header head">
+            <div class="identity">
+              <span class="avatar large" [style.background]="avatar().color">{{ avatar().text }}</span>
+              <div>
+                <h2>{{ current.fullName }}</h2>
+                <p class="muted">Client since {{ current.createdAt | date: 'dd.MM.yyyy' }}</p>
+              </div>
+            </div>
+            <button mat-stroked-button type="button" (click)="edit(current)">
+              <mat-icon>edit</mat-icon>Edit contact
+            </button>
+          </div>
+          <dl class="facts">
+            <div>
+              <dt>Phone</dt>
+              <dd class="contact"><mat-icon>call</mat-icon>{{ current.phone }}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd class="contact">
+                <mat-icon>mail</mat-icon>
+                @if (current.email) {
+                  {{ current.email }}
+                } @else {
+                  <span class="muted">Not set, SMS only</span>
+                }
+              </dd>
+            </div>
+            <div><dt>Cars</dt><dd>{{ counts().cars }}</dd></div>
+            <div><dt>Visits</dt><dd>{{ counts().history }}</dd></div>
+            <div>
+              <dt>Bonuses</dt>
+              <dd class="contact">
+                <mat-icon>redeem</mat-icon>
+                @if (bonusAccount(); as account) {
+                  {{ account.balance | number }}
+                } @else {
+                  <span class="muted">-</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Unpaid</dt>
+              <dd [class.due]="totals().due > 0">{{ totals().due | currency: totals().currency : 'symbol-narrow' }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card">
+          <div class="tabs" role="tablist" aria-label="Client sections">
+            @for (item of tabs; track item.key) {
+              <button
+                type="button"
+                role="tab"
+                class="tab"
+                [class.active]="tab() === item.key"
+                [attr.aria-selected]="tab() === item.key"
+                (click)="tab.set(item.key)"
+              >
+                {{ item.label }} ({{ counts()[item.key] }})
+              </button>
+            }
+          </div>
+
+          @switch (tab()) {
+            @case ('cars') {
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Car</th>
+                      <th>VIN</th>
+                      <th>Year</th>
+                      <th>Mileage</th>
+                      <th>Engine</th>
+                      <th>Visits</th>
+                      <th>Last visit</th>
+                      <th class="actions"><span class="cdk-visually-hidden">Open</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of cars(); track row.car.id) {
+                      <tr class="clickable" (click)="openCar(row.car)">
+                        <td>
+                          <span class="car">
+                            <span class="plate" [class.removed]="!row.car.plateNumber">{{ row.car.plateNumber ?? 'No plate' }}</span>
+                            <span class="row-text">
+                              <strong>{{ row.car.brand }} {{ row.car.model }}</strong>
+                              @if (!row.owned) {
+                                <small>Owner: {{ row.car.ownerName }}</small>
+                              }
+                            </span>
+                          </span>
+                        </td>
+                        <td class="vin">{{ row.car.vin }}</td>
+                        <td>{{ row.car.manufactureYear ?? '-' }}</td>
+                        <td>{{ row.car.mileage | number }} km</td>
+                        <td>
+                          @if (row.car.engineVolume) {
+                            {{ row.car.engineVolume }} L ·
+                          }
+                          {{ row.car.enginePower }} hp · {{ humanize(row.car.fuelType) }}
+                        </td>
+                        <td>{{ row.visits }}</td>
+                        <td>
+                          @if (row.lastVisitAt) {
+                            {{ row.lastVisitAt | date: 'dd.MM.yyyy' }}
+                          } @else {
+                            <span class="muted">-</span>
+                          }
+                        </td>
+                        <td class="actions"><mat-icon class="muted">chevron_right</mat-icon></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="8" class="empty muted">No cars yet</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @case ('history') {
+              @if (worksFailed()) {
+                <p class="notice muted"><mat-icon>info</mat-icon>Diagnostics service is not available, faults are hidden.</p>
+              }
+              <div class="timeline">
+                @for (row of visits(); track row.visit.id) {
+                  <article class="visit">
+                    <header class="visit-head" [class.open]="row.open" (click)="toggleVisit(row.visit.id)">
+                      <span class="visit-title">
+                        <span class="visit-id">#{{ row.visit.id }}</span>
+                        <span class="row-text">
+                          <strong>
+                            {{ row.visit.plateNumber }} · {{ row.visit.brand }} {{ row.visit.model }}
+                          </strong>
+                          <small>
+                            {{ row.visit.arrivedAt | date: 'dd.MM.yyyy HH:mm' }}
+                            @if (row.visit.mileage !== null) {
+                              · {{ row.visit.mileage | number }} km
+                            }
+                            @if (row.visit.bayName) {
+                              · {{ row.visit.bayName }}
+                            }
+                          </small>
+                        </span>
+                      </span>
+                      <span class="visit-badges">
+                        @if (row.visit.visitType === 'SERVICE') {
+                          <span class="badge badge-primary">Service</span>
+                        }
+                        @if (row.visit.visitType !== 'SERVICE' || row.visit.complaint) {
+                          <span class="badge badge-danger">Complaint</span>
+                        }
+                        <span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span>
+                        <button
+                          type="button"
+                          class="toggle"
+                          [class.open]="row.open"
+                          [attr.aria-expanded]="row.open"
+                          [attr.aria-label]="(row.open ? 'Collapse' : 'Expand') + ' visit ' + row.visit.id"
+                        >
+                          <mat-icon>expand_more</mat-icon>
+                        </button>
+                      </span>
+                    </header>
+
+                    @if (row.open) {
+                      <div class="visit-body">
+                        @if (row.visit.complaint) {
+                          <p class="complaint"><mat-icon>chat</mat-icon>{{ row.visit.complaint }}</p>
+                        }
+                        @if (row.visit.cancelReason) {
+                          <p class="complaint muted"><mat-icon>block</mat-icon>Cancelled: {{ row.visit.cancelReason }}</p>
+                        }
+
+                        @if (row.visit.works.length > 0) {
+                          <div class="block">
+                            <h3>Ordered works</h3>
+                            <ul class="items">
+                              @for (work of row.visit.works; track work.code) {
+                                <li>
+                                  <mat-icon class="tone-primary">build_circle</mat-icon>
+                                  <span class="row-text">
+                                    <strong>{{ work.title }}</strong>
+                                    @if (work.parts.length > 0) {
+                                      <small>
+                                        @for (part of work.parts; track part.partNumber; let last = $last) {
+                                          {{ part.partName }} × {{ part.quantity }}{{ last ? '' : ', ' }}
+                                        }
+                                      </small>
+                                    }
+                                  </span>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        }
+
+                        @if (row.faults.length > 0) {
+                          <div class="block">
+                            <h3>
+                              Diagnostics
+                              @if (row.inspection) {
+                                <span class="muted">· {{ row.inspection.inspectorName }}</span>
+                              }
+                            </h3>
+                            <ul class="items">
+                              @for (item of row.faults; track item.fault.id) {
+                                <li [class.rejected]="item.fault.approval === 'REJECTED'">
+                                  <mat-icon [class]="'tone-' + item.mark.tone" [matTooltip]="item.mark.label">
+                                    {{ item.mark.icon }}
+                                  </mat-icon>
+                                  <span class="row-text">
+                                    <strong>
+                                      {{ item.fault.title }}
+                                      @if (item.fault.warrantyVisitId) {
+                                        <span class="badge badge-success small">Warranty</span>
+                                      }
+                                    </strong>
+                                    <small>
+                                      {{ humanize(item.fault.priority) }} · {{ item.fault.laborHours }} h
+                                      @for (part of item.fault.parts; track part.partNumber) {
+                                        · {{ part.partName }} × {{ part.quantity }}
+                                      }
+                                    </small>
+                                  </span>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        } @else if (worksLoading()) {
+                          <div class="block"><mat-spinner diameter="20" /></div>
+                        }
+                      </div>
+                    }
+
+                    <footer class="visit-foot">
+                      @if (row.invoice; as invoice) {
+                        <span class="row-text">
+                          <strong>{{ invoice.number }}</strong>
+                          <small>
+                            {{ invoice.total | currency: invoice.currency : 'symbol-narrow' }}
+                            @if (invoice.amountDue > 0) {
+                              · due {{ invoice.amountDue | currency: invoice.currency : 'symbol-narrow' }}
+                            }
+                          </small>
+                        </span>
+                        <span [class]="'badge badge-' + statusView(invoice.status).tone">
+                          {{ statusView(invoice.status).label }}
+                        </span>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          matTooltip="Invoice PDF"
+                          aria-label="Open invoice PDF"
+                          [disabled]="opening() === invoice.id"
+                          (click)="openPdf(invoice)"
+                        >
+                          <mat-icon>picture_as_pdf</mat-icon>
+                        </button>
+                      } @else {
+                        <span class="muted">No invoice</span>
+                      }
+                      <span class="spacer"></span>
+                      <button mat-button type="button" (click)="openInspection(row.visit)">
+                        <mat-icon>fact_check</mat-icon>Inspection
+                      </button>
+                    </footer>
+                  </article>
+                } @empty {
+                  <p class="empty muted">No visits yet</p>
+                }
+              </div>
+            }
+
+            @case ('invoices') {
+              @switch (invoices().state) {
+                @case ('loading') {
+                  <div class="center small"><mat-spinner diameter="28" /></div>
+                }
+                @case ('error') {
+                  <p class="empty muted">Billing service is not available.</p>
+                }
+                @default {
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>Invoice</th>
+                          <th>Car</th>
+                          <th class="num">Total</th>
+                          <th class="num">Paid</th>
+                          <th class="num">Due</th>
+                          <th>Status</th>
+                          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of invoiceRows(); track row.invoice.id) {
+                          <tr>
+                            <td>
+                              <span class="row-text">
+                                <strong>{{ row.invoice.number }}</strong>
+                                <small>#{{ row.invoice.visitId }} · {{ row.invoice.issuedAt | date: 'dd.MM.yyyy' }}</small>
+                              </span>
+                            </td>
+                            <td>
+                              <span class="row-text">
+                                <span>{{ row.invoice.car.plateNumber }}</span>
+                                <small>{{ row.invoice.car.model }}</small>
+                              </span>
+                            </td>
+                            <td class="num">{{ row.invoice.total | currency: row.invoice.currency : 'symbol-narrow' }}</td>
+                            <td class="num">{{ row.invoice.paidAmount | currency: row.invoice.currency : 'symbol-narrow' }}</td>
+                            <td class="num" [class.due]="row.invoice.amountDue > 0">
+                              {{ row.invoice.amountDue | currency: row.invoice.currency : 'symbol-narrow' }}
+                            </td>
+                            <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                            <td class="actions">
+                              <span class="invoice-actions">
+                                @if (row.invoice.amountDue > 0) {
+                                  <button mat-flat-button type="button" class="release-button" (click)="pay(row.invoice)">
+                                    <mat-icon>payments</mat-icon>Pay
+                                  </button>
+                                }
+                                <button
+                                  mat-icon-button
+                                  type="button"
+                                  matTooltip="Invoice PDF"
+                                  aria-label="Open invoice PDF"
+                                  [disabled]="opening() === row.invoice.id"
+                                  (click)="openPdf(row.invoice)"
+                                >
+                                  <mat-icon>picture_as_pdf</mat-icon>
+                                </button>
+                              </span>
+                            </td>
+                          </tr>
+                        } @empty {
+                          <tr><td colspan="7" class="empty muted">No invoices yet</td></tr>
+                        }
+                      </tbody>
+                      @if (invoiceRows().length > 0) {
+                        <tfoot>
+                          <tr>
+                            <td colspan="2"><strong>Total</strong></td>
+                            <td class="num"><strong>{{ totals().total | currency: totals().currency : 'symbol-narrow' }}</strong></td>
+                            <td class="num"><strong>{{ totals().paid | currency: totals().currency : 'symbol-narrow' }}</strong></td>
+                            <td class="num" [class.due]="totals().due > 0">
+                              <strong>{{ totals().due | currency: totals().currency : 'symbol-narrow' }}</strong>
+                            </td>
+                            <td colspan="2"></td>
+                          </tr>
+                        </tfoot>
+                      }
+                    </table>
+                  </div>
+                }
+              }
+            }
+
+            @case ('bonuses') {
+              @switch (bonuses().state) {
+                @case ('loading') {
+                  <div class="center small"><mat-spinner diameter="28" /></div>
+                }
+                @case ('error') {
+                  <p class="empty muted">Billing service is not available.</p>
+                }
+                @default {
+                  @if (bonusAccount(); as account) {
+                    <div class="notice-bar">
+                      <span>
+                        Balance <strong>{{ account.balance | number }}</strong> · earned {{ account.earnedTotal | number }} ·
+                        spent {{ account.spentTotal | number }}
+                      </span>
+                      <span class="muted">
+                        1 AZN paid = 1 bonus ·
+                        @for (tier of account.tiers; track tier.points; let last = $last) {
+                          {{ tier.points | number }} = -{{ tier.percent }}%{{ last ? '' : ',' }}
+                        }
+                      </span>
+                    </div>
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Operation</th>
+                            <th class="num">Bonuses</th>
+                            <th class="num">Balance</th>
+                            <th>Details</th>
+                            <th>By</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (item of account.transactions; track item.id) {
+                            <tr>
+                              <td>{{ item.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                              <td>
+                                <span [class]="'badge badge-' + bonusOperation[item.operation].tone">
+                                  {{ bonusOperation[item.operation].label }}
+                                </span>
+                              </td>
+                              <td class="num">{{ bonusOperation[item.operation].sign }}{{ item.points | number }}</td>
+                              <td class="num">{{ item.balanceAfter | number }}</td>
+                              <td>{{ item.note }}</td>
+                              <td>{{ item.createdBy }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="6" class="empty muted">No bonuses yet, they are earned when an invoice is paid</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                }
+              }
+            }
+
+            @case ('notifications') {
+              @switch (sentNotifications().state) {
+                @case ('loading') {
+                  <div class="center small"><mat-spinner diameter="28" /></div>
+                }
+                @case ('error') {
+                  <p class="empty muted">Notification service is not available.</p>
+                }
+                @default {
+                  <div class="notice-bar">
+                    <span class="muted">Emails go to the local Mailpit inbox only.</span>
+                    <a mat-button [href]="mailpitUrl" target="_blank" rel="noopener">
+                      <mat-icon>open_in_new</mat-icon>Open Mailpit
+                    </a>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>Sent</th>
+                          <th>Message</th>
+                          <th>Channel</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of notificationRows(); track row.notification.id) {
+                          <tr>
+                            <td>
+                              <span class="row-text">
+                                <span>{{ (row.notification.sentAt ?? row.notification.createdAt) | date: 'dd.MM.yyyy' }}</span>
+                                <small>{{ (row.notification.sentAt ?? row.notification.createdAt) | date: 'HH:mm' }}</small>
+                              </span>
+                            </td>
+                            <td class="wrap">
+                              <span class="row-text">
+                                <strong>{{ row.notification.subject }}</strong>
+                                <small>#{{ row.notification.visitId }} · {{ humanize(row.notification.type) }}</small>
+                              </span>
+                            </td>
+                            <td>
+                              <span class="row-text">
+                                <span>{{ humanize(row.notification.channel) }}</span>
+                                <small>{{ row.notification.recipient ?? '-' }}</small>
+                              </span>
+                            </td>
+                            <td><span [class]="'badge badge-' + row.badge.tone">{{ row.badge.label }}</span></td>
+                          </tr>
+                        } @empty {
+                          <tr><td colspan="4" class="empty muted">No notifications yet</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              }
+            }
+          }
+        </section>
+      }
+    }
+  }
+</div>

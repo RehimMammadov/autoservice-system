@@ -1,0 +1,86 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: billing-service
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties],optional:file:../../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:billing_db}
+    username: ${DB_USER:${POSTGRES_USER}}
+    password: ${DB_PASSWORD:${POSTGRES_PASSWORD}}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+        jdbc:
+          time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    listener:
+      simple:
+        default-requeue-rejected: false
+
+app:
+  billing:
+    labor-rate: 40.00
+    currency: AZN
+    time-zone: Asia/Baku
+    company:
+      name: AutoService Baku
+      address: 25 Heydar Aliyev Ave, Baku, Azerbaijan
+      phone: "+994 12 555 00 00"
+    bonus:
+      tiers:
+        - points: 1000
+          percent: 5.00
+        - points: 2500
+          percent: 10.00
+        - points: 5000
+          percent: 15.00
+    prepayment:
+      parts-threshold: 300.00
+      percent: 50.00
+    retry:
+      max-attempts: 3
+      initial-interval: 1s
+      multiplier: 2.0
+      max-interval: 10s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

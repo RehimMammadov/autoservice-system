@@ -1,0 +1,309 @@
+name: autoservice
+
+x-database: &database
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+x-kafka: &kafka
+  KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+
+x-rabbitmq: &rabbitmq
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
+x-redis: &redis
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+x-app-service: &app-service
+  profiles: [app]
+  restart: unless-stopped
+  depends_on: &infrastructure
+    postgres-init:
+      condition: service_completed_successfully
+    kafka-init:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: autoservice-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-init:
+    image: postgres:16-alpine
+    container_name: autoservice-postgres-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for db in reception_db diagnostics_db parts_db billing_db notification_db; do
+          psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 || psql -c "CREATE DATABASE $$db"
+        done
+    restart: "no"
+
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: autoservice-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      CLUSTER_ID: autoservice-kafka-cluster-01
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:29093,PLAINTEXT_HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  kafka-init:
+    image: apache/kafka:3.9.1
+    container_name: autoservice-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for topic in car-events repair-events parts-events billing-events; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: autoservice-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: autoservice
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "true"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: autoservice-rabbitmq
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: autoservice-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru"]
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    container_name: autoservice-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    volumes:
+      - mailpit-data:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  reception-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: reception-service
+    image: ${IMAGE_PREFIX:-autoservice}/reception-service:${IMAGE_TAG:-local}
+    container_name: autoservice-reception
+    environment:
+      <<: [*database, *kafka, *redis]
+      DB_NAME: reception_db
+
+  diagnostics-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: diagnostics-service
+    image: ${IMAGE_PREFIX:-autoservice}/diagnostics-service:${IMAGE_TAG:-local}
+    container_name: autoservice-diagnostics
+    environment:
+      <<: [*database, *kafka, *rabbitmq]
+      DB_NAME: diagnostics_db
+
+  parts-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: parts-service
+    image: ${IMAGE_PREFIX:-autoservice}/parts-service:${IMAGE_TAG:-local}
+    container_name: autoservice-parts
+    environment:
+      <<: [*database, *kafka, *rabbitmq, *redis]
+      DB_NAME: parts_db
+
+  billing-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: billing-service
+    image: ${IMAGE_PREFIX:-autoservice}/billing-service:${IMAGE_TAG:-local}
+    container_name: autoservice-billing
+    environment:
+      <<: [*database, *kafka, *rabbitmq]
+      DB_NAME: billing_db
+
+  notification-service:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: notification-service
+    image: ${IMAGE_PREFIX:-autoservice}/notification-service:${IMAGE_TAG:-local}
+    container_name: autoservice-notification
+    environment:
+      <<: [*database, *kafka]
+      DB_NAME: notification_db
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    depends_on:
+      <<: *infrastructure
+      mailpit:
+        condition: service_started
+
+  api-gateway:
+    <<: *app-service
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      args:
+        SERVICE: api-gateway
+    image: ${IMAGE_PREFIX:-autoservice}/api-gateway:${IMAGE_TAG:-local}
+    container_name: autoservice-gateway
+    environment:
+      <<: *redis
+      RECEPTION_URL: http://reception-service:8080
+      DIAGNOSTICS_URL: http://diagnostics-service:8080
+      PARTS_URL: http://parts-service:8080
+      BILLING_URL: http://billing-service:8080
+      NOTIFICATION_URL: http://notification-service:8080
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_HOST_PORT:-4280}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD}
+      GATEWAY_MECHANIC_PASSWORD: ${GATEWAY_MECHANIC_PASSWORD}
+      GATEWAY_WAREHOUSE_PASSWORD: ${GATEWAY_WAREHOUSE_PASSWORD}
+      GATEWAY_CASHIER_PASSWORD: ${GATEWAY_CASHIER_PASSWORD}
+    ports:
+      - "${GATEWAY_HOST_PORT:-8080}:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      reception-service:
+        condition: service_healthy
+      diagnostics-service:
+        condition: service_healthy
+      parts-service:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+
+  web:
+    profiles: [app]
+    restart: unless-stopped
+    build:
+      context: web
+    image: ${IMAGE_PREFIX:-autoservice}/web:${IMAGE_TAG:-local}
+    container_name: autoservice-web
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "${WEB_HOST_PORT:-4280}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  kafka-data:
+  rabbitmq-data:
+  mailpit-data:
+  redis-data:

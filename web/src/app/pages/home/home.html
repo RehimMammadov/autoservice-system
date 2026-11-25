@@ -1,0 +1,172 @@
+<app-live-board [visits]="visits()" />
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><mat-icon>monitoring</mat-icon>Workshop overview</h2>
+      <p class="card-description">
+        Live state of the service center. Each block shows the latest records your role can open.
+      </p>
+    </div>
+    <button mat-flat-button type="button" (click)="reload()">
+      Refresh
+      <mat-icon iconPositionEnd>refresh</mat-icon>
+    </button>
+  </div>
+
+  <div class="panels">
+    @for (panel of panels(); track panel.key) {
+      <article class="panel">
+        <header class="panel-header">
+          <h3>
+            <mat-icon>{{ panel.icon }}</mat-icon>
+            {{ panel.title }}
+            @if (panel.state === 'ready') {
+              <span class="badge badge-primary">{{ panel.total }}</span>
+            }
+          </h3>
+          @if (panel.link) {
+            <a mat-stroked-button class="see-all" [routerLink]="panel.link">See all</a>
+          }
+        </header>
+
+        <div class="panel-body">
+          @switch (panel.state) {
+            @case ('loading') {
+              <div class="placeholder"><mat-spinner diameter="28" /></div>
+            }
+            @case ('error') {
+              <p class="placeholder muted">Not available right now</p>
+            }
+            @default {
+              @for (item of panel.items; track item.id) {
+                <div class="row">
+                  <span class="avatar" [style.background]="item.color">{{ item.avatar }}</span>
+                  <span class="row-text">
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ item.subtitle }}</small>
+                  </span>
+                  <span [class]="'badge badge-' + item.badge.tone">{{ item.badge.label }}</span>
+                </div>
+              } @empty {
+                <p class="placeholder muted">{{ panel.empty }}</p>
+              }
+            }
+          }
+        </div>
+
+        @if (panel.link) {
+          <a class="panel-action" [routerLink]="panel.link">
+            <mat-icon>open_in_new</mat-icon>
+            {{ panel.linkLabel }}
+          </a>
+        }
+      </article>
+    }
+  </div>
+</section>
+
+<section class="card visits">
+  <div class="card-header toolbar">
+    <h2 class="card-title"><mat-icon>directions_car</mat-icon>Cars in service</h2>
+    <div class="tools">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          placeholder="Search plate, client, car..."
+          aria-label="Search cars in service"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+      <button mat-stroked-button type="button" (click)="toggleSort()">
+        {{ newestFirst() ? 'Newest first' : 'Oldest first' }}
+        <mat-icon iconPositionEnd>swap_vert</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Visit status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ tabCounts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Car</th>
+          <th>Client</th>
+          <th>Bay</th>
+          <th>Arrived</th>
+          <th>Ready by</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (visitsState() === 'loading') {
+          <tr>
+            <td colspan="6" class="empty"><mat-spinner diameter="28" /></td>
+          </tr>
+        } @else if (visitsState() === 'error') {
+          <tr>
+            <td colspan="6" class="empty muted">Reception service is not available right now</td>
+          </tr>
+        } @else {
+          @for (visit of rows(); track visit.id) {
+            <tr>
+              <td>
+                <span class="cell-main">
+                  <span class="avatar" [style.background]="visit.color">{{ visit.avatar }}</span>
+                  <span class="row-text">
+                    <strong>{{ visit.brand }} {{ visit.model }}</strong>
+                    <small>{{ visit.plateNumber }}</small>
+                  </span>
+                </span>
+              </td>
+              <td>
+                <span class="row-text">
+                  <span>{{ visit.clientName }}</span>
+                  <small>{{ visit.clientPhone }}</small>
+                </span>
+              </td>
+              <td>
+                @if (visit.bayName) {
+                  {{ visit.bayName }}
+                } @else if (visit.queuePosition) {
+                  <span class="muted">Queue #{{ visit.queuePosition }}</span>
+                } @else {
+                  <span class="muted">-</span>
+                }
+              </td>
+              <td>{{ visit.arrivedAt | date: 'dd.MM HH:mm' }}</td>
+              <td>
+                @if (visit.estimatedReadyAt) {
+                  {{ visit.estimatedReadyAt | date: 'dd.MM HH:mm' }}
+                } @else {
+                  <span class="muted">-</span>
+                }
+              </td>
+              <td><span [class]="'badge badge-' + visit.badge.tone">{{ visit.badge.label }}</span></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty muted">No cars match this filter</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

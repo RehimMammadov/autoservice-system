@@ -1,0 +1,115 @@
+<section class="card">
+  <div class="card-header toolbar">
+    <div>
+      <h2 class="card-title"><mat-icon>local_shipping</mat-icon>Supplier orders</h2>
+      <p class="card-description">
+        Created automatically when stock drops below the minimum (cheapest supplier) or a repair waits for a part (fastest supplier), or manually.
+      </p>
+    </div>
+    <div class="tools">
+      <button mat-flat-button type="button" (click)="newOrder()">
+        <mat-icon>add</mat-icon>
+        New order
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Order status">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key"
+        (click)="activeTab.set(tab.key)"
+      >
+        {{ tab.label }} ({{ counts()[tab.key] }})
+      </button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Part</th>
+          <th>Supplier</th>
+          <th>Qty</th>
+          <th>Total</th>
+          <th>Reason</th>
+          <th>Expected</th>
+          <th>Status</th>
+          <th class="actions"><span class="cdk-visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @switch (orders().state) {
+          @case ('loading') {
+            <tr><td colspan="9" class="empty"><mat-spinner diameter="28" /></td></tr>
+          }
+          @case ('error') {
+            <tr>
+              <td colspan="9" class="empty muted">
+                Parts service is not available.
+                <button mat-button type="button" (click)="reload()">Try again</button>
+              </td>
+            </tr>
+          }
+          @default {
+            @for (row of rows(); track row.order.id) {
+              <tr>
+                <td>
+                  <span class="row-text">
+                    <strong>#{{ row.order.id }}</strong>
+                    <small>{{ row.order.createdAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                  </span>
+                </td>
+                <td>
+                  <span class="row-text">
+                    <span>{{ row.order.partName }}</span>
+                    <small>{{ row.order.partNumber }}</small>
+                  </span>
+                </td>
+                <td>{{ row.order.supplierName }}</td>
+                <td>{{ row.order.quantity }}</td>
+                <td>{{ row.order.total | currency: 'AZN' : 'symbol-narrow' }}</td>
+                <td>
+                  <span [class]="row.urgent ? 'badge badge-warning' : 'badge'">{{ row.reason }}</span>
+                </td>
+                <td>
+                  @if (row.order.deliveredAt) {
+                    <span class="muted">{{ row.order.deliveredAt | date: 'dd.MM HH:mm' }}</span>
+                  } @else if (row.order.expectedAt) {
+                    {{ row.order.expectedAt | date: 'dd.MM.yyyy' }}
+                  } @else {
+                    <span class="muted">-</span>
+                  }
+                </td>
+                <td><span [class]="'badge badge-' + row.status.tone">{{ row.status.label }}</span></td>
+                <td class="actions">
+                  @if (busy() === row.order.id) {
+                    <mat-spinner diameter="20" />
+                  } @else if (row.order.status === 'ORDERED') {
+                    <span class="row-actions">
+                      <button mat-stroked-button type="button" (click)="deliver(row.order)">
+                        <mat-icon>inventory</mat-icon>
+                        Receive
+                      </button>
+                      <button mat-icon-button type="button" (click)="cancel(row.order)" [attr.aria-label]="'Cancel order ' + row.order.id">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty muted">No orders in this list</td></tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

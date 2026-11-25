@@ -1,0 +1,18 @@
+AutoService {{ .Chart.AppVersion }} is deployed to the namespace {{ .Release.Namespace }} as release {{ .Release.Name }}.
+
+Images: {{ include "autoservice.image" (dict "name" "<service>" "root" .) }}
+Secret: {{ .Values.existingSecret }} (create it from .env before the first install)
+
+Watch the pods until all of them are ready (about 2-3 minutes):
+  kubectl -n {{ .Release.Namespace }} get pods -w
+
+{{- if and .Values.ingress.enabled .Values.web.enabled }}
+
+Open the web app through the Ingress:
+  minikube tunnel                    then http://127.0.0.1
+  or
+  kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8088:80    then http://localhost:8088
+{{- end }}
+
+Mailpit:   kubectl -n {{ .Release.Namespace }} port-forward svc/mailpit 8025:8025
+Autoscale: kubectl -n {{ .Release.Namespace }} get hpa
