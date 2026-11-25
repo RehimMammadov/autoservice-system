@@ -426,7 +426,9 @@ flowchart LR
     DEVELOP -. push .-> CI
     IMG -- "develop / main only" --> GHCR[("GHCR<br/>autoservice-*")]
 
-    DEVELOP -- "helm/autoservice" --> ARGO["Argo CD<br/>polls every 60 s"]
+    MAIN -- "helm/autoservice" --> ARGO["Argo CD<br/>polls every 60 s"]
+    SPRINT -. "test week" .-> ARGO
+    DEVELOP -. "release check" .-> ARGO
     ARGO -- "sync · self-heal · prune" --> K8S["Minikube<br/>namespace autoservice"]
     GHCR -. "values-ghcr.yaml" .-> K8S
 ```
@@ -436,7 +438,18 @@ flowchart LR
 | Build and test | GitHub Actions | Every push and pull request: backend and frontend tests, Compose file, Kubernetes manifests and Helm chart checked |
 | Package | Docker Buildx → GHCR | Pushes to `develop` and `main` publish 7 images tagged with the commit SHA, the branch and `latest` |
 | Describe | Helm chart in Git | `helm/autoservice` is the single description of the deployment: images, resources, probes, HPA, Ingress |
-| Deploy | Argo CD | The cluster follows the chart on `develop`: a merged change is applied within a minute, manual edits in the cluster are reverted |
+| Deploy | Argo CD | The cluster follows the chart on `main`: a released change is applied within a minute, manual edits in the cluster are reverted |
+
+### Branches and environments
+
+| Branch | Role | What runs it |
+|---|---|---|
+| `feature/*` | One task | CI on every push |
+| `sprint/week-*` | **Test**: the week's work is checked together | CI; Argo CD can point the cluster at the sprint branch for the week |
+| `develop` | **Release check**: the sprint merged, checked once more before the release | CI publishes the images; Argo CD points at `develop` for the check |
+| `main` | **Production**: only released, checked code | CI publishes the images; Argo CD follows `main` by default |
+
+One Minikube node (5 GB) holds one copy of the system, so the environments share the `autoservice` namespace: Argo CD follows `main`, and for a test or a release check it is pointed at another branch for that time and back to `main` afterwards (commands in [GitOps with Argo CD](#gitops-with-argo-cd)).
 
 ---
 
@@ -854,7 +867,14 @@ kubectl -n autoservice create secret generic autoservice-secrets --from-env-file
 kubectl apply -f argocd/application.yaml
 ```
 
-The Application follows `develop`; another branch can be watched with `kubectl -n argocd patch application autoservice --type merge -p '{"spec":{"source":{"targetRevision":"sprint/week-07"}}}'`.
+The Application follows `main` (production). For a test week or a release check, point it at another branch and back afterwards:
+
+| Stage | Command |
+|---|---|
+| Test the sprint | `kubectl -n argocd patch application autoservice --type merge -p '{"spec":{"source":{"targetRevision":"sprint/week-08"}}}'` |
+| Release check | `kubectl -n argocd patch application autoservice --type merge -p '{"spec":{"source":{"targetRevision":"develop"}}}'` |
+| Back to production | `kubectl apply -f argocd/application.yaml` |
+| Which branch is deployed | `kubectl -n argocd get application autoservice -o jsonpath="{.spec.source.targetRevision} {.status.sync.revision}"` |
 
 | What | Command |
 |---|---|
